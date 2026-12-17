@@ -1,0 +1,25 @@
+import { StatRow } from "models.slint";
+
+// Une barre du graphique des 7 derniers jours (ratio = hauteur relative, 0 à 1).
+export struct DayBar {
+    label: string,
+    count: int,
+    ratio: float,
+}
+
+export global StatsState {
+    in-out property <[DayBar]> week;
+    in-out property <string> summary;
+    // Période affichée : 0 = 7 jours, 1 = 30 jours, 2 = tout
+    in-out property <int> period: 0;
+    in-out property <string> chart-title: "ÉCOUTES DES 7 DERNIERS JOURS";
+    callback period-selected(int);
+    in-out property <string> listens: "0";
+    in-out property <string> time: "0 s";
+    in-out property <[StatRow]> tracks;
+    in-out property <[StatRow]> artists;
+    in-out property <[StatRow]> albums;
+    in-out property <[StatRow]> recent;
+    // 0 = morceaux, 1 = artistes, 2 = albums, 3 = historique
+    in-out property <int> tab: 0;
+}

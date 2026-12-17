@@ -1,0 +1,205 @@
+import { Theme } from "../theme.slint";
+import { StatsState, DayBar } from "../stats_state.slint";
+import { StatRow } from "../models.slint";
+import { IconButton } from "../components/buttons.slint";
+import { Icons } from "../components/icons.slint";
+import { ListView } from "std-widgets.slint";
+
+component Tile inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    height: 92px;
+    border-radius: 20px;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: @linear-gradient(135deg, Theme.accent.with-alpha(0.26) 0%, Theme.surface 70%);
+    VerticalLayout {
+        padding: 18px;
+        alignment: center;
+        spacing: 4px;
+        Text {
+            text: root.label;
+            font-size: 11px;
+            font-weight: 600;
+            color: Theme.text-muted;
+        }
+        Text {
+            text: root.value;
+            font-size: 28px;
+            font-weight: 800;
+            color: Theme.text;
+        }
+    }
+}
+
+component StatList inherits Rectangle {
+    in property <[StatRow]> rows;
+    in property <bool> ranked: true;
+
+    if root.rows.length == 0 : Text {
+        text: "Pas encore de données : écoutez quelques morceaux\n(30 secondes comptent pour une écoute).";
+        font-size: 14px;
+        color: Theme.text-muted;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        wrap: word-wrap;
+    }
+    if root.rows.length > 0 : ListView {
+        for r[i] in root.rows : Rectangle {
+            height: 56px;
+            border-radius: 12px;
+            background: sta.has-hover ? Theme.surface-hover : transparent;
+            sta := TouchArea { }
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                spacing: 14px;
+                if root.ranked : Text {
+                    width: 30px;
+                    text: "\{i + 1}";
+                    font-size: i < 3 ? 20px : 15px;
+                    color: i < 3 ? Theme.accent-strong : Theme.text-muted;
+                    font-weight: 800;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 2px;
+                    Text {
+                        text: r.label;
+                        font-size: 14px;
+                        font-weight: 600;
+                        color: Theme.text;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: r.sublabel;
+                        font-size: 12px;
+                        color: Theme.text-muted;
+                        overflow: elide;
+                    }
+                }
+                Text {
+                    text: r.value;
+                    font-size: 12px;
+                    color: Theme.text-muted;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}
+
+export component StatsView inherits Rectangle {
+    VerticalLayout {
+        padding: 32px;
+        spacing: 16px;
+        Text {
+            text: "Statistiques";
+            font-size: 30px;
+            font-weight: 800;
+            color: Theme.text;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            for label[i] in ["7 jours", "30 jours", "Tout"] : Rectangle {
+                width: 92px;
+                height: 34px;
+                border-radius: 17px;
+                border-width: 1px;
+                border-color: i == StatsState.period ? Theme.accent : Theme.border;
+                background: i == StatsState.period ? Theme.accent.with-alpha(0.2) : (ta-period.has-hover ? Theme.surface-hover : transparent);
+                Text { text: label; font-size: 13px; font-weight: 600; color: i == StatsState.period ? Theme.accent-strong : Theme.text; horizontal-alignment: center; vertical-alignment: center; }
+                ta-period := TouchArea { mouse-cursor: MouseCursor.pointer; clicked => { StatsState.period-selected(i); } }
+            }
+        }
+        HorizontalLayout {
+            spacing: 16px;
+            Tile { horizontal-stretch: 1; label: "ÉCOUTES"; value: StatsState.listens; }
+            Tile { horizontal-stretch: 1; label: "TEMPS D'ÉCOUTE"; value: StatsState.time; }
+        }
+        // Écoutes des 7 derniers jours
+        Rectangle {
+            height: 150px;
+            border-radius: 20px;
+            border-width: 1px;
+            border-color: Theme.border;
+            background: Theme.surface;
+            VerticalLayout {
+                padding: 16px;
+                padding-bottom: 12px;
+                spacing: 8px;
+                Text {
+                    text: StatsState.chart-title;
+                    font-size: 10px;
+                    font-weight: 600;
+                    color: Theme.text-faint;
+                }
+                HorizontalLayout {
+                    spacing: 14px;
+                    for d in StatsState.week : VerticalLayout {
+                        spacing: 4px;
+                        Rectangle {
+                            vertical-stretch: 1;
+                            property <bool> grown: false;
+                            init => { self.grown = true; }
+                            Rectangle {
+                                x: (parent.width - self.width) / 2;
+                                width: Math.min(parent.width, 44px);
+                                height: parent.grown ? Math.max(4px, (parent.height - 18px) * d.ratio) : 4px;
+                                animate height { duration: 600ms; easing: ease-out; }
+                                y: parent.height - self.height;
+                                border-radius: 6px;
+                                background: d.count > 0 ? Theme.accent-gradient : Theme.border;
+                            }
+                            Text {
+                                y: Math.max(0px, parent.height - Math.max(4px, (parent.height - 18px) * d.ratio) - 16px);
+                                opacity: parent.grown ? 1.0 : 0.0;
+                                animate opacity { duration: 700ms; easing: ease-out; }
+                                width: parent.width;
+                                text: d.count > 0 ? "\{d.count}" : "";
+                                font-size: 10px;
+                                color: Theme.text-muted;
+                                horizontal-alignment: center;
+                            }
+                        }
+                        Text {
+                            text: d.label;
+                            font-size: 11px;
+                            color: Theme.text-muted;
+                            horizontal-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            IconButton { size: 40px; icon: Icons.note; on: StatsState.tab == 0; tip: "Morceaux"; clicked => { StatsState.tab = 0; } }
+            IconButton { size: 40px; icon: Icons.user; on: StatsState.tab == 1; tip: "Artistes"; clicked => { StatsState.tab = 1; } }
+            IconButton { size: 40px; icon: Icons.disc; on: StatsState.tab == 2; tip: "Albums"; clicked => { StatsState.tab = 2; } }
+            IconButton { size: 40px; icon: Icons.clock; on: StatsState.tab == 3; tip: "Historique"; clicked => { StatsState.tab = 3; } }
+            Text {
+                text: StatsState.tab == 0 ? "Morceaux les plus écoutés" : (StatsState.tab == 1 ? "Artistes les plus écoutés" : (StatsState.tab == 2 ? "Albums les plus écoutés" : "Dernières écoutes"));
+                font-size: 13px;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+            }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            background: Theme.surface;
+            border-radius: 22px;
+            border-width: 1px;
+            border-color: Theme.border;
+            if StatsState.tab == 0 : StatList { rows: StatsState.tracks; }
+            if StatsState.tab == 1 : StatList { rows: StatsState.artists; }
+            if StatsState.tab == 2 : StatList { rows: StatsState.albums; }
+            if StatsState.tab == 3 : StatList { rows: StatsState.recent; ranked: false; }
+        }
+    }
+}

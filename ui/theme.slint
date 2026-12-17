@@ -1,0 +1,45 @@
+// Système de design : couleurs, rayons, dégradés. Les couleurs d'accent viennent de Rust
+// (src/theme.rs). Le fond a deux modes : standard et « profond » (noir quasi pur).
+
+export struct PaletteInfo {
+    name: string,
+    accent: color,
+}
+
+export global Theme {
+    in-out property <[PaletteInfo]> palettes;
+    in-out property <int> palette-index: 0;
+    callback select-palette(int);
+    // Couleur libre : aperçu pendant le glissement, enregistrement au relâchement.
+    in-out property <bool> custom-active: false;
+    in-out property <color> custom-color: #8b5cf6;
+    in-out property <string> accent-hex: "#8b5cf6";
+    callback preview-custom(color);
+    callback commit-custom();
+    callback hex-entered(string) -> bool;
+
+    // 0 = standard, 1 = profond
+    in-out property <int> bg-mode: 0;
+    callback bg-mode-selected(int);
+
+    // Accent et dérivés
+    in-out property <color> accent: #8b5cf6;
+    out property <color> accent-strong: accent.brighter(0.25);
+    out property <color> accent-deep: accent.darker(0.35);
+    out property <color> accent-soft: accent.with-alpha(0.16);
+    out property <color> accent-glow: accent.with-alpha(0.45);
+    out property <brush> accent-gradient: @linear-gradient(135deg, accent-strong 0%, accent-deep 100%);
+
+    // Surfaces
+    out property <color> bg: bg-mode == 1 ? #040407 : #0b0b11;
+    out property <color> surface: bg-mode == 1 ? #0d0d13 : #14141c;
+    out property <color> surface-2: bg-mode == 1 ? #15151e : #1c1c27;
+    // Survol : voile blanc translucide, lisible sur n'importe quel fond.
+    out property <color> surface-hover: #ffffff0f;
+    out property <color> border: #ffffff14;
+
+    // Texte
+    out property <color> text: #f5f5fa;
+    out property <color> text-muted: #a3a3bb;
+    out property <color> text-faint: #6f6f88;
+}

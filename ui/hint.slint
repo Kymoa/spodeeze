@@ -1,0 +1,22 @@
+// Info-bulle globale : les boutons y déposent leur texte au survol, et la fenêtre principale
+// la dessine en dernier, donc toujours au-dessus de tout le reste.
+export global Hint {
+    in-out property <string> text;
+    in-out property <length> anchor-x;
+    in-out property <length> anchor-top;
+    in-out property <length> anchor-height;
+    in-out property <bool> above: false;
+    in-out property <bool> visible: false;
+
+    public function show(t: string, x: length, top: length, height: length, up: bool) {
+        text = t;
+        anchor-x = x;
+        anchor-top = top;
+        anchor-height = height;
+        above = up;
+        visible = true;
+    }
+    public function hide() {
+        visible = false;
+    }
+}

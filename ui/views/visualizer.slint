@@ -1,0 +1,90 @@
+import { Theme } from "../theme.slint";
+import { PlayerState } from "../player_state.slint";
+import { VizState } from "../viz_state.slint";
+import { IconButton } from "../components/buttons.slint";
+import { Icons } from "../components/icons.slint";
+import { Placeholder } from "../components/empty_state.slint";
+
+export component VisualizerView inherits Rectangle {
+    VerticalLayout {
+        padding: 32px;
+        spacing: 16px;
+
+        HorizontalLayout {
+            spacing: 8px;
+            Text {
+                text: "Visualiseur";
+                font-size: 30px;
+                font-weight: 800;
+                color: Theme.text;
+                vertical-alignment: center;
+            }
+            Rectangle { horizontal-stretch: 1; }
+            VerticalLayout {
+                alignment: center;
+                HorizontalLayout {
+                    spacing: 8px;
+                    IconButton { size: 42px; icon: Icons.bars; on: VizState.mode == 0; tip: "Barres"; clicked => { VizState.mode = 0; } }
+                    IconButton { size: 42px; icon: Icons.area; on: VizState.mode == 1; tip: "Spectre"; clicked => { VizState.mode = 1; } }
+                    IconButton { size: 42px; icon: Icons.wave; on: VizState.mode == 2; tip: "Onde"; clicked => { VizState.mode = 2; } }
+                    IconButton { size: 42px; icon: Icons.ring; on: VizState.mode == 3; tip: "Cercle"; clicked => { VizState.mode = 3; } }
+                }
+            }
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+            border-radius: 22px;
+            border-width: 1px;
+            border-color: Theme.border;
+            background: @linear-gradient(180deg, Theme.surface-2 0%, Theme.bg 100%);
+            clip: true;
+
+            if VizState.mode == 0 : HorizontalLayout {
+                padding: 28px;
+                spacing: 5px;
+                for v in VizState.bars : Rectangle {
+                    Rectangle {
+                        width: parent.width;
+                        height: parent.height * Math.max(0.015, Math.min(1, v));
+                        y: parent.height - self.height;
+                        background: @linear-gradient(180deg, Theme.accent-strong 0%, Theme.accent-deep 100%);
+                        border-radius: 4px;
+                    }
+                }
+            }
+
+            if VizState.mode == 1 || VizState.mode == 2 : Path {
+                x: 28px;
+                y: 28px;
+                width: parent.width - 56px;
+                height: parent.height - 56px;
+                viewbox-width: 1000;
+                viewbox-height: 400;
+                commands: VizState.wide-path;
+                stroke: Theme.accent-strong;
+                stroke-width: 2.5px;
+                fill: VizState.mode == 1 ? Theme.accent-soft : transparent;
+            }
+
+            if VizState.mode == 3 : Path {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: Math.min(parent.width, parent.height) - 56px;
+                height: Math.min(parent.width, parent.height) - 56px;
+                viewbox-width: 400;
+                viewbox-height: 400;
+                commands: VizState.circle-path;
+                stroke: Theme.accent-strong;
+                stroke-width: 2.5px;
+                fill: Theme.accent-soft;
+            }
+
+            if !PlayerState.has-track : Placeholder {
+                icon: Icons.note;
+                title: "Le visualiseur attend de la musique";
+                description: "Lancez un morceau pour voir le son prendre vie.";
+            }
+        }
+    }
+}

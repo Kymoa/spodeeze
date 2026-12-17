@@ -1,0 +1,252 @@
+import { Theme } from "../theme.slint";
+import { PlaylistState } from "../playlist_state.slint";
+import { ContextState } from "../context_state.slint";
+import { Icons } from "icons.slint";
+import { ListView } from "std-widgets.slint";
+
+component MenuItem inherits Rectangle {
+    in property <string> label;
+    in property <string> icon;
+    in property <bool> accent: false;
+    callback clicked;
+    height: 38px;
+    border-radius: 9px;
+    background: ta.has-hover ? Theme.surface-hover : transparent;
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Path {
+                width: 16px;
+                height: 16px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: root.icon;
+                stroke: root.accent ? Theme.accent-strong : Theme.text-muted;
+                stroke-width: 2px;
+                stroke-line-cap: LineCap.round;
+                stroke-line-join: LineJoin.round;
+                fill: root.accent ? Theme.accent-strong : transparent;
+            }
+        }
+        Text {
+            text: root.label;
+            font-size: 13px;
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component Divider inherits Rectangle {
+    height: 9px;
+    Rectangle {
+        y: 4px;
+        height: 1px;
+        background: Theme.border;
+    }
+}
+
+// Menu clic droit d'un morceau. À placer dans la ligne, puis appeler `open(x, y)` depuis le
+// gestionnaire de clic droit de la ligne. Les actions sont traitées par le code Rust.
+export component TrackMenu inherits Rectangle {
+    in property <int> context;
+    in property <int> index;
+    in property <bool> favorite;
+    width: 0px;
+    height: 0px;
+
+    // Position du menu, relative à ce composant (un PopupWindow se place par rapport à son parent).
+    property <length> menu-x: 0px;
+    property <length> menu-y: 0px;
+
+    // `x` et `y` sont des coordonnées ABSOLUES dans la fenêtre (position de la souris).
+    public function open(x: length, y: length) {
+        root.menu-x = x - root.absolute-position.x;
+        root.menu-y = y - root.absolute-position.y;
+        popup.show();
+    }
+
+    popup := PopupWindow {
+        x: root.menu-x;
+        y: root.menu-y;
+        width: 280px;
+        height: 314px + (PlaylistState.names.length > 0 ? 37px + Math.min(PlaylistState.names.length, 4) * 36px : 0px);
+        Rectangle {
+            background: Theme.surface-2;
+            border-radius: 14px;
+            border-width: 1px;
+            border-color: Theme.border;
+            drop-shadow-blur: 28px;
+            drop-shadow-color: #000000c0;
+            VerticalLayout {
+                padding: 8px;
+                spacing: 2px;
+                MenuItem {
+                    label: "Lire";
+                    icon: Icons.play;
+                    clicked => { ContextState.action(root.context, root.index, 0); }
+                }
+                MenuItem {
+                    label: "Lire ensuite";
+                    icon: Icons.next;
+                    clicked => { ContextState.action(root.context, root.index, 1); }
+                }
+                MenuItem {
+                    label: "Ajouter à la file d'attente";
+                    icon: Icons.queue;
+                    clicked => { ContextState.action(root.context, root.index, 2); }
+                }
+                Divider { }
+                MenuItem {
+                    label: root.favorite ? "Retirer des favoris" : "Ajouter aux favoris";
+                    icon: Icons.heart;
+                    accent: root.favorite;
+                    clicked => { ContextState.action(root.context, root.index, 3); }
+                }
+                MenuItem {
+                    label: "Voir l'album";
+                    icon: Icons.disc;
+                    clicked => { ContextState.action(root.context, root.index, 4); }
+                }
+                if PlaylistState.names.length > 0 : VerticalLayout {
+                    spacing: 2px;
+                    Divider { }
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        height: 26px;
+                        Text {
+                            text: "AJOUTER À UNE PLAYLIST";
+                            font-size: 10px;
+                            font-weight: 600;
+                            color: Theme.text-faint;
+                            vertical-alignment: center;
+                        }
+                    }
+                    ListView {
+                        height: Math.min(PlaylistState.names.length, 4) * 36px;
+                        for n[i] in PlaylistState.names : MenuItem {
+                            height: 34px;
+                            label: n;
+                            icon: Icons.playlist-add;
+                            clicked => { ContextState.add-to(root.context, root.index, i); }
+                        }
+                    }
+                }
+                Divider { }
+                MenuItem {
+                    label: "Modifier les informations…";
+                    icon: Icons.pencil;
+                    clicked => { ContextState.action(root.context, root.index, 5); }
+                }
+                MenuItem {
+                    label: "Changer la pochette du morceau…";
+                    icon: Icons.image;
+                    clicked => { ContextState.action(root.context, root.index, 6); }
+                }
+            }
+        }
+    }
+}
+
+// Menu clic droit d'un album (vignette). Contextes : 5 = accueil, 6 = page Albums, 7 = grille de la
+// bibliothèque. Actions : 0 lire, 1 lire ensuite, 2 ajouter à la file, 3 ouvrir l'album,
+// 4 modifier l'album, 5 changer la pochette.
+export component AlbumMenu inherits Rectangle {
+    in property <int> context;
+    in property <int> index;
+    width: 0px;
+    height: 0px;
+
+    property <length> menu-x: 0px;
+    property <length> menu-y: 0px;
+
+    // `x` et `y` : coordonnées ABSOLUES dans la fenêtre.
+    public function open(x: length, y: length) {
+        root.menu-x = x - root.absolute-position.x;
+        root.menu-y = y - root.absolute-position.y;
+        popup.show();
+    }
+
+    popup := PopupWindow {
+        x: root.menu-x;
+        y: root.menu-y;
+        width: 280px;
+        height: 274px + (PlaylistState.names.length > 0 ? 37px + Math.min(PlaylistState.names.length, 4) * 36px : 0px);
+        Rectangle {
+            background: Theme.surface-2;
+            border-radius: 14px;
+            border-width: 1px;
+            border-color: Theme.border;
+            drop-shadow-blur: 28px;
+            drop-shadow-color: #000000c0;
+            VerticalLayout {
+                padding: 8px;
+                spacing: 2px;
+                MenuItem {
+                    label: "Lire l'album";
+                    icon: Icons.play;
+                    clicked => { ContextState.action(root.context, root.index, 0); }
+                }
+                MenuItem {
+                    label: "Lire ensuite";
+                    icon: Icons.next;
+                    clicked => { ContextState.action(root.context, root.index, 1); }
+                }
+                MenuItem {
+                    label: "Ajouter à la file d'attente";
+                    icon: Icons.queue;
+                    clicked => { ContextState.action(root.context, root.index, 2); }
+                }
+                Divider { }
+                MenuItem {
+                    label: "Ouvrir l'album";
+                    icon: Icons.disc;
+                    clicked => { ContextState.action(root.context, root.index, 3); }
+                }
+                if PlaylistState.names.length > 0 : VerticalLayout {
+                    spacing: 2px;
+                    Divider { }
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        height: 26px;
+                        Text {
+                            text: "AJOUTER À UNE PLAYLIST";
+                            font-size: 10px;
+                            font-weight: 600;
+                            color: Theme.text-faint;
+                            vertical-alignment: center;
+                        }
+                    }
+                    ListView {
+                        height: Math.min(PlaylistState.names.length, 4) * 36px;
+                        for n[i] in PlaylistState.names : MenuItem {
+                            height: 34px;
+                            label: n;
+                            icon: Icons.playlist-add;
+                            clicked => { ContextState.add-to(root.context, root.index, i); }
+                        }
+                    }
+                }
+                Divider { }
+                MenuItem {
+                    label: "Modifier l'album…";
+                    icon: Icons.pencil;
+                    clicked => { ContextState.action(root.context, root.index, 4); }
+                }
+                MenuItem {
+                    label: "Changer la pochette…";
+                    icon: Icons.image;
+                    clicked => { ContextState.action(root.context, root.index, 5); }
+                }
+            }
+        }
+    }
+}

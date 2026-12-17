@@ -1,0 +1,531 @@
+import { Theme } from "../theme.slint";
+import { PlayerState } from "../player_state.slint";
+import { LyricsState } from "../lyrics_state.slint";
+import { SettingsState } from "../settings_state.slint";
+import { IconButton } from "../components/buttons.slint";
+import { Icons } from "../components/icons.slint";
+import { ListView } from "std-widgets.slint";
+
+// Lecteur plein écran : grande pochette, paroles ou file « À suivre », commandes complètes.
+// Raccourcis : Espace = lecture/pause, ←/→ = ±5 s, ↑/↓ = volume, F11 = plein écran, Échap = quitter.
+export component NowPlayingView inherits Rectangle {
+    callback close();
+    callback toggle-fullscreen();
+    callback escape();
+    property <int> tab: 0;
+
+    background: Theme.bg;
+    clip: true;
+
+    init => { fs.focus(); }
+
+    // Décor : la pochette (agrandie, donc adoucie) en fond très atténuée
+    if SettingsState.backdrop : Image {
+        source: PlayerState.now-cover;
+        width: parent.width;
+        height: parent.height;
+        image-fit: ImageFit.cover;
+        opacity: 0.20;
+    }
+    Rectangle {
+        background: @linear-gradient(180deg, Theme.bg.with-alpha(0.45) 0%, Theme.bg.with-alpha(0.94) 100%);
+    }
+    Rectangle {
+        y: 0px;
+        height: parent.height * 0.55;
+        background: @linear-gradient(180deg, Theme.accent.with-alpha(0.22) 0%, transparent 100%);
+    }
+    // Empêche les clics de traverser vers l'interface située dessous
+    TouchArea { }
+
+    fs := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.escape();
+                return EventResult.accept;
+            }
+            if (event.text == Key.F11) {
+                root.toggle-fullscreen();
+                return EventResult.accept;
+            }
+            if (event.text == " ") {
+                PlayerState.play-pause();
+                return EventResult.accept;
+            }
+            if (event.text == Key.LeftArrow) {
+                PlayerState.seek-requested(Math.max(0, PlayerState.position-secs - 5));
+                return EventResult.accept;
+            }
+            if (event.text == Key.RightArrow) {
+                PlayerState.seek-requested(Math.min(PlayerState.duration-secs, PlayerState.position-secs + 5));
+                return EventResult.accept;
+            }
+            if (event.text == Key.UpArrow) {
+                PlayerState.volume = Math.min(1, PlayerState.volume + 0.05);
+                PlayerState.volume-changed(PlayerState.volume);
+                return EventResult.accept;
+            }
+            if (event.text == Key.DownArrow) {
+                PlayerState.volume = Math.max(0, PlayerState.volume - 0.05);
+                PlayerState.volume-changed(PlayerState.volume);
+                return EventResult.accept;
+            }
+            return EventResult.reject;
+        }
+
+        VerticalLayout {
+            padding-left: 44px;
+            padding-right: 44px;
+            padding-top: 28px;
+            padding-bottom: 28px;
+            spacing: 18px;
+
+            // ---- Barre du haut ----
+            HorizontalLayout {
+                spacing: 14px;
+                IconButton {
+                    size: 42px;
+                    icon: Icons.chevron-down;
+                    tip: "Réduire";
+                    clicked => { root.close(); }
+                }
+                if !SettingsState.minimal : VerticalLayout {
+                    alignment: center;
+                    Text {
+                        text: "EN COURS DE LECTURE";
+                        font-size: 11px;
+                        font-weight: 600;
+                        color: Theme.text-muted;
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                VerticalLayout {
+                    alignment: center;
+                    IconButton {
+                        size: 42px;
+                        icon: Icons.eye;
+                        on: SettingsState.minimal;
+                        tip: SettingsState.minimal ? "Quitter le mode épuré" : "Mode épuré (style TV)";
+                        clicked => {
+                            SettingsState.minimal = !SettingsState.minimal;
+                            SettingsState.minimal-toggled(SettingsState.minimal);
+                        }
+                    }
+                }
+                if !SettingsState.minimal : VerticalLayout {
+                    alignment: center;
+                    IconButton {
+                        size: 42px;
+                        icon: Icons.lyrics;
+                        on: SettingsState.side-panel;
+                        tip: SettingsState.side-panel ? "Masquer le panneau Paroles / À suivre" : "Afficher le panneau Paroles / À suivre";
+                        clicked => {
+                            SettingsState.side-panel = !SettingsState.side-panel;
+                            SettingsState.side-panel-toggled(SettingsState.side-panel);
+                        }
+                    }
+                }
+                if !SettingsState.minimal : VerticalLayout {
+                    alignment: center;
+                    IconButton {
+                        size: 42px;
+                        icon: Icons.image;
+                        on: SettingsState.backdrop;
+                        tip: SettingsState.backdrop ? "Masquer la pochette en fond" : "Afficher la pochette en fond";
+                        clicked => {
+                            SettingsState.backdrop = !SettingsState.backdrop;
+                            SettingsState.backdrop-toggled(SettingsState.backdrop);
+                        }
+                    }
+                }
+                if !SettingsState.minimal : VerticalLayout {
+                    alignment: center;
+                    IconButton {
+                        size: 42px;
+                        icon: Icons.expand;
+                        tip: "Plein écran (F11)";
+                        clicked => { root.toggle-fullscreen(); }
+                    }
+                }
+            }
+
+            // ---- Corps ----
+            HorizontalLayout {
+                vertical-stretch: 1;
+                spacing: 56px;
+
+                // Pochette + titre
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 20px;
+                    Rectangle {
+                        vertical-stretch: 1;
+                        Rectangle {
+                            property <length> side: Math.max(120px, Math.min(parent.width, parent.height) - 20px);
+                            width: self.side;
+                            height: self.side;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            border-radius: 24px;
+                            background: Theme.surface-2;
+                            // Halo qui « respire » pendant la lecture
+                            drop-shadow-blur: PlayerState.playing ? 46px + 26px * (0.5 + 0.5 * Math.sin(1rad * (animation-tick() / 1s * 2))) : 46px;
+                            drop-shadow-color: Theme.accent-glow;
+                            drop-shadow-offset-y: 12px;
+                            Text {
+                                text: "♪";
+                                font-size: 72px;
+                                color: Theme.text-faint;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                            Image {
+                                source: PlayerState.now-cover-large;
+                                width: parent.width;
+                                height: parent.height;
+                                image-fit: ImageFit.cover;
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        spacing: 4px;
+                        Text {
+                            text: PlayerState.has-track ? PlayerState.now-title : "Aucun morceau en lecture";
+                            font-size: SettingsState.minimal ? 40px : 30px;
+                            font-weight: 800;
+                            color: Theme.text;
+                            horizontal-alignment: center;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: PlayerState.message != "" ? PlayerState.message : PlayerState.now-artist;
+                            font-size: SettingsState.minimal ? 22px : 17px;
+                            color: PlayerState.message != "" ? Theme.accent-strong : Theme.text-muted;
+                            horizontal-alignment: center;
+                            overflow: elide;
+                        }
+                    }
+                }
+
+                // Paroles / À suivre (peut être masqué dans les Paramètres)
+                if SettingsState.side-panel && !SettingsState.minimal : VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 14px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        IconButton { icon: Icons.lyrics; label: "Paroles"; on: root.tab == 0; size: 36px; clicked => { root.tab = 0; } }
+                        IconButton { icon: Icons.queue; label: "À suivre"; on: root.tab == 1; size: 36px; clicked => { root.tab = 1; } }
+                    }
+                    Rectangle {
+                        vertical-stretch: 1;
+                        border-radius: 22px;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        background: Theme.surface.with-alpha(0.55);
+                        clip: true;
+
+                        if root.tab == 0 && LyricsState.lines.length == 0 : Text {
+                            text: LyricsState.status != "" ? LyricsState.status : "Pas de paroles synchronisées pour ce morceau.";
+                            font-size: 14px;
+                            color: Theme.text-muted;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                            wrap: word-wrap;
+                        }
+                        if root.tab == 0 && LyricsState.lines.length > 0 : VerticalLayout {
+                            padding: 24px;
+                            alignment: center;
+                            spacing: 14px;
+                            for line in LyricsState.lines : Text {
+                                text: line.text;
+                                wrap: word-wrap;
+                                horizontal-alignment: center;
+                                font-size: line.current ? 28px : 18px;
+                                font-weight: line.current ? 800 : 400;
+                                color: line.current ? Theme.accent-strong : Theme.text;
+                                opacity: Math.max(0.12, 1.0 - line.distance * 0.22);
+                            }
+                        }
+
+                        if root.tab == 1 && PlayerState.upcoming.length == 0 : Text {
+                            text: "Rien à suivre : la file d'attente est terminée.";
+                            font-size: 14px;
+                            color: Theme.text-muted;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        if root.tab == 1 && PlayerState.upcoming.length > 0 : ListView {
+                            for row[i] in PlayerState.upcoming : Rectangle {
+                                height: 60px;
+                                border-radius: 12px;
+                                background: uta.has-hover ? Theme.surface-hover : transparent;
+                                uta := TouchArea {
+                                    mouse-cursor: MouseCursor.pointer;
+                                    clicked => { PlayerState.play-upcoming(i); }
+                                }
+                                HorizontalLayout {
+                                    padding-left: 12px;
+                                    padding-right: 12px;
+                                    spacing: 12px;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Rectangle {
+                                            width: 44px;
+                                            height: 44px;
+                                            border-radius: 8px;
+                                            background: Theme.surface-2;
+                                            Image {
+                                                source: row.cover;
+                                                width: parent.width;
+                                                height: parent.height;
+                                                image-fit: ImageFit.cover;
+                                            }
+                                        }
+                                    }
+                                    VerticalLayout {
+                                        horizontal-stretch: 1;
+                                        alignment: center;
+                                        spacing: 2px;
+                                        Text {
+                                            text: row.title;
+                                            font-size: 14px;
+                                            font-weight: 600;
+                                            color: Theme.text;
+                                            overflow: elide;
+                                        }
+                                        Text {
+                                            text: row.artist;
+                                            font-size: 12px;
+                                            color: Theme.text-muted;
+                                            overflow: elide;
+                                        }
+                                    }
+                                    Text {
+                                        text: row.duration;
+                                        font-size: 12px;
+                                        color: Theme.text-muted;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---- Progression ----
+            HorizontalLayout {
+                spacing: 14px;
+                Text {
+                    width: 48px;
+                    text: PlayerState.position-text;
+                    font-size: 12px;
+                    color: Theme.text-muted;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: 22px;
+                    Rectangle {
+                        y: (parent.height - self.height) / 2;
+                        height: 6px;
+                        border-radius: 3px;
+                        background: Theme.border;
+                        Rectangle {
+                            x: 0px;
+                            height: parent.height;
+                            border-radius: 3px;
+                            background: Theme.accent-gradient;
+                            width: PlayerState.duration-secs > 0 ? parent.width * Math.min(1, PlayerState.position-secs / PlayerState.duration-secs) : 0px;
+                        }
+                        Rectangle {
+                            visible: np-bar.has-hover && PlayerState.has-track;
+                            width: 15px;
+                            height: 15px;
+                            border-radius: 8px;
+                            background: white;
+                            y: (parent.height - self.height) / 2;
+                            x: (PlayerState.duration-secs > 0 ? parent.width * Math.min(1, PlayerState.position-secs / PlayerState.duration-secs) : 0px) - 7px;
+                        }
+                    }
+                    np-bar := TouchArea {
+                        enabled: PlayerState.has-track;
+                        mouse-cursor: MouseCursor.pointer;
+                        clicked => {
+                            PlayerState.seek-requested(PlayerState.duration-secs * Math.max(0, Math.min(1, self.mouse-x / self.width)));
+                        }
+                    }
+                }
+                Text {
+                    width: 48px;
+                    text: PlayerState.duration-text;
+                    font-size: 12px;
+                    color: Theme.text-muted;
+                    vertical-alignment: center;
+                }
+            }
+
+            // ---- Commandes ----
+            HorizontalLayout {
+                spacing: 16px;
+                if SettingsState.minimal : Rectangle { horizontal-stretch: 1; }
+                if !SettingsState.minimal : HorizontalLayout {
+                    horizontal-stretch: 1;
+                    // Même largeur minimale que le groupe de droite : sinon le centre se décale.
+                    min-width: 280px;
+                    alignment: start;
+                    spacing: 8px;
+                    VerticalLayout {
+                        alignment: center;
+                        IconButton {
+                            size: 44px;
+                            icon-size: 20px;
+                            icon: Icons.heart;
+                            on: PlayerState.is-favorite;
+                            filled: PlayerState.is-favorite;
+                            tip: PlayerState.is-favorite ? "Retirer des favoris" : "Ajouter aux favoris";
+                            tip-above: true;
+                            clicked => { PlayerState.toggle-favorite-current(); }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        IconButton {
+                            size: 44px;
+                            icon-size: 20px;
+                            icon: Icons.moon;
+                            on: PlayerState.sleep-label != "Veille : off";
+                            label: PlayerState.sleep-short;
+                            tip: PlayerState.sleep-label;
+                            tip-above: true;
+                            clicked => { PlayerState.cycle-sleep(); }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            property <[string]> labels: ["0,75x", "1x", "1,25x", "1,5x", "2x"];
+                            property <bool> changed: SettingsState.speed-index != 1;
+                            width: 58px;
+                            height: 44px;
+                            border-radius: 22px;
+                            border-width: 1px;
+                            border-color: self.changed ? Theme.accent : Theme.border;
+                            background: self.changed ? Theme.accent.with-alpha(0.2) : (ta-speed.has-hover ? Theme.surface-hover : transparent);
+                            Text {
+                                text: parent.labels[SettingsState.speed-index];
+                                font-size: 13px;
+                                font-weight: 700;
+                                color: parent.changed ? Theme.accent-strong : Theme.text;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                            ta-speed := TouchArea {
+                                mouse-cursor: MouseCursor.pointer;
+                                clicked => { SettingsState.speed-selected(Math.mod(SettingsState.speed-index + 1, 5)); }
+                            }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 20px;
+                    VerticalLayout {
+                        alignment: center;
+                        IconButton {
+                            size: 48px;
+                            icon-size: 20px;
+                            icon: Icons.prev;
+                            filled: true;
+                            clicked => { PlayerState.previous(); }
+                        }
+                    }
+                    IconButton {
+                        size: 64px;
+                        icon-size: 26px;
+                        primary: true;
+                        filled: true;
+                        icon: PlayerState.playing ? Icons.pause : Icons.play;
+                        clicked => { PlayerState.play-pause(); }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        IconButton {
+                            size: 48px;
+                            icon-size: 20px;
+                            icon: Icons.next;
+                            filled: true;
+                            clicked => { PlayerState.next(); }
+                        }
+                    }
+                }
+                if SettingsState.minimal : Rectangle { horizontal-stretch: 1; }
+                if !SettingsState.minimal : HorizontalLayout {
+                    horizontal-stretch: 1;
+                    min-width: 280px;
+                    alignment: end;
+                    spacing: 8px;
+                    VerticalLayout {
+                        alignment: center;
+                        IconButton {
+                            size: 44px;
+                            icon-size: 20px;
+                            icon: Icons.shuffle;
+                            on: PlayerState.shuffle-on;
+                            tip: "Lecture aléatoire";
+                            tip-above: true;
+                            clicked => { PlayerState.toggle-shuffle(); }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        IconButton {
+                            size: 44px;
+                            icon-size: 20px;
+                            icon: Icons.repeat;
+                            on: PlayerState.repeat-label != "Répéter : non";
+                            badge: PlayerState.repeat-label == "Répéter : un" ? "1" : "";
+                            tip: PlayerState.repeat-label;
+                            tip-above: true;
+                            clicked => { PlayerState.cycle-repeat(); }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 120px;
+                            height: 22px;
+                            Rectangle {
+                                y: (parent.height - self.height) / 2;
+                                height: 5px;
+                                border-radius: 3px;
+                                background: Theme.border;
+                                Rectangle {
+                                    x: 0px;
+                                    height: parent.height;
+                                    border-radius: 3px;
+                                    background: Theme.accent-gradient;
+                                    width: parent.width * Math.min(1, PlayerState.volume);
+                                }
+                            }
+                            np-vol := TouchArea {
+                                mouse-cursor: MouseCursor.pointer;
+                                clicked => {
+                                    PlayerState.volume = Math.max(0, Math.min(1, self.mouse-x / self.width));
+                                    PlayerState.volume-changed(PlayerState.volume);
+                                }
+                                moved => {
+                                    if (self.pressed) {
+                                        PlayerState.volume = Math.max(0, Math.min(1, self.mouse-x / self.width));
+                                        PlayerState.volume-changed(PlayerState.volume);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

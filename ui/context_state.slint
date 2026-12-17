@@ -1,0 +1,7 @@
+// Menu clic droit sur un morceau. `context` : 0 = bibliothèque, 1 = page d'un album, 2 = playlist.
+// `kind` : 0 lire, 1 lire ensuite, 2 ajouter à la file, 3 favori, 4 voir l'album,
+//         5 modifier les informations, 6 changer la pochette du morceau.
+export global ContextState {
+    callback action(int, int, int);
+    callback add-to(int, int, int);
+}

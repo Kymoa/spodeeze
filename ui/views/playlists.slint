@@ -1,0 +1,270 @@
+import { Theme } from "../theme.slint";
+import { PlaylistState } from "../playlist_state.slint";
+import { MiniButton } from "../components/mini_button.slint";
+import { TrackMenu } from "../components/track_menu.slint";
+import { PrimaryButton, SearchField, IconButton } from "../components/buttons.slint";
+import { Icons } from "../components/icons.slint";
+import { Placeholder } from "../components/empty_state.slint";
+import { ListView } from "std-widgets.slint";
+
+export component PlaylistsView inherits Rectangle {
+    property <string> new-name;
+    property <bool> confirm-delete: false;
+
+    HorizontalLayout {
+        padding: 32px;
+        spacing: 24px;
+
+        // ---- Liste des playlists ----
+        VerticalLayout {
+            width: 290px;
+            spacing: 14px;
+            Text {
+                text: "Playlists";
+                font-size: 30px;
+                font-weight: 800;
+                color: Theme.text;
+            }
+            SearchField {
+                placeholder: "Nom de la nouvelle playlist";
+                text <=> root.new-name;
+            }
+            IconButton {
+                primary: true;
+                icon: Icons.plus;
+                label: "Créer la playlist";
+                clicked => {
+                    PlaylistState.create(root.new-name);
+                    root.new-name = "";
+                }
+            }
+            IconButton {
+                icon: Icons.arrow-down;
+                label: "Importer un .m3u";
+                clicked => { PlaylistState.import-m3u(); }
+            }
+            Text {
+                text: PlaylistState.message;
+                font-size: 12px;
+                color: Theme.accent-strong;
+                wrap: word-wrap;
+            }
+            ListView {
+                vertical-stretch: 1;
+                for p[i] in PlaylistState.playlists : Rectangle {
+                    height: 50px;
+                    border-radius: 12px;
+                    background: i == PlaylistState.selected ? Theme.accent-soft : (pta.has-hover ? Theme.surface-hover : transparent);
+                    animate background { duration: 120ms; }
+                    pta := TouchArea {
+                        mouse-cursor: MouseCursor.pointer;
+                        clicked => {
+                            root.confirm-delete = false;
+                            PlaylistState.select(i);
+                        }
+                    }
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        spacing: 8px;
+                        Text {
+                            horizontal-stretch: 1;
+                            text: p.name;
+                            font-size: 14px;
+                            font-weight: i == PlaylistState.selected ? 600 : 400;
+                            color: Theme.text;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: "\{p.count}";
+                            font-size: 12px;
+                            color: Theme.text-muted;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---- Contenu de la playlist sélectionnée ----
+        Rectangle {
+            horizontal-stretch: 1;
+            background: Theme.surface;
+            border-radius: 22px;
+            border-width: 1px;
+            border-color: Theme.border;
+
+            if PlaylistState.selected < 0 : Placeholder {
+                icon: Icons.playlist-add;
+                title: "Choisissez une playlist";
+                description: "Créez-en une ou sélectionnez-en une à gauche. Ajoutez-y des morceaux depuis la Bibliothèque avec le bouton « + ».";
+            }
+
+            if PlaylistState.selected >= 0 : VerticalLayout {
+                padding: 24px;
+                spacing: 14px;
+                HorizontalLayout {
+                    spacing: 10px;
+                    SearchField {
+                        horizontal-stretch: 1;
+                        placeholder: "Nom de la playlist";
+                        text <=> PlaylistState.rename-text;
+                    }
+                    IconButton {
+                        size: 42px;
+                        icon: Icons.pencil;
+                        tip: "Renommer";
+                        clicked => { PlaylistState.rename(PlaylistState.rename-text); }
+                    }
+                    IconButton {
+                        size: 42px;
+                        icon: Icons.arrow-up;
+                        tip: "Exporter en .m3u";
+                        enabled: PlaylistState.rows.length > 0;
+                        clicked => { PlaylistState.export-m3u(); }
+                    }
+                    IconButton {
+                        size: 42px;
+                        primary: true;
+                        filled: true;
+                        icon: Icons.play;
+                        tip: "Lire la playlist";
+                        enabled: PlaylistState.rows.length > 0;
+                        clicked => { PlaylistState.play-all(); }
+                    }
+                    IconButton {
+                        size: 42px;
+                        icon: root.confirm-delete ? Icons.check : Icons.trash;
+                        on: root.confirm-delete;
+                        tip: root.confirm-delete ? "Confirmer la suppression" : "Supprimer la playlist";
+                        clicked => {
+                            if (root.confirm-delete) {
+                                root.confirm-delete = false;
+                                PlaylistState.delete-selected();
+                            } else {
+                                root.confirm-delete = true;
+                            }
+                        }
+                    }
+                }
+                Text {
+                    text: PlaylistState.summary;
+                    font-size: 13px;
+                    color: Theme.text-muted;
+                }
+                Text {
+                    text: "Supprimer une playlist ne supprime aucun fichier musical.";
+                    font-size: 11px;
+                    color: Theme.text-faint;
+                }
+
+                if PlaylistState.rows.length == 0 : Text {
+                    text: "Cette playlist est vide.";
+                    font-size: 14px;
+                    color: Theme.text-muted;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    vertical-stretch: 1;
+                }
+
+                if PlaylistState.rows.length > 0 : ListView {
+                    vertical-stretch: 1;
+                    for row[i] in PlaylistState.rows : Rectangle {
+                        height: 58px;
+                        border-radius: 12px;
+                        background: rta.has-hover ? Theme.surface-hover : transparent;
+                        rta := TouchArea {
+                            double-clicked => { PlaylistState.play-row(i); }
+                            pointer-event(event) => {
+                            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
+                                ctxmenu.open(self.absolute-position.x + self.mouse-x,
+                                             self.absolute-position.y + self.mouse-y);
+                            }
+                    }
+                        }
+                        ctxmenu := TrackMenu {
+                            context: 2;
+                            index: i;
+                            favorite: row.favorite;
+                        }
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            spacing: 12px;
+                            VerticalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    width: 44px;
+                                    height: 44px;
+                                    border-radius: 8px;
+                                    background: Theme.surface-2;
+                                    Text {
+                                        text: "♪";
+                                        font-size: 18px;
+                                        color: Theme.text-faint;
+                                    }
+                                    Image {
+                                        source: row.cover;
+                                        width: parent.width;
+                                        height: parent.height;
+                                        image-fit: ImageFit.cover;
+                                    }
+                                }
+                            }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: 2px;
+                                Text {
+                                    text: row.title;
+                                    font-size: 14px;
+                                    font-weight: 600;
+                                    color: Theme.text;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: row.artist + " · " + row.album;
+                                    font-size: 12px;
+                                    color: Theme.text-muted;
+                                    overflow: elide;
+                                }
+                            }
+                            Text {
+                                width: 52px;
+                                text: row.duration;
+                                font-size: 13px;
+                                color: Theme.text-muted;
+                                horizontal-alignment: right;
+                                vertical-alignment: center;
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                MiniButton {
+                                    icon: Icons.arrow-up;
+                                    enabled: i > 0;
+                                    clicked => { PlaylistState.move-up(i); }
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                MiniButton {
+                                    icon: Icons.arrow-down;
+                                    enabled: i < PlaylistState.rows.length - 1;
+                                    clicked => { PlaylistState.move-down(i); }
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                MiniButton {
+                                    icon: Icons.close;
+                                    clicked => { PlaylistState.remove-row(i); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,16 @@
+// Fenêtre « Modifier le morceau » (titre, artiste, album, pochette de l'album).
+export global EditState {
+    in-out property <bool> open: false;
+    in-out property <string> title;
+    in-out property <string> artist;
+    in-out property <string> album;
+    in-out property <string> file-name;
+    in-out property <string> error;
+    in-out property <bool> whole-album: false;
+    // Modification d'un album entier : le titre du morceau est masqué
+    in-out property <bool> album-mode: false;
+    in-out property <image> cover;
+    callback save();
+    callback cancel();
+    callback choose-cover();
+}

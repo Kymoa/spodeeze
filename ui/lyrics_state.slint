@@ -1,0 +1,7 @@
+import { LyricLine } from "models.slint";
+
+export global LyricsState {
+    in-out property <[LyricLine]> lines;
+    in-out property <string> status;
+    callback choose-file();
+}

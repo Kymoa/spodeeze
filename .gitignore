@@ -1,0 +1,5 @@
+/target
+/dist
+# Les mods se distribuent à part
+/assets/mods/
+*.spmod

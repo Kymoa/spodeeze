@@ -1,0 +1,28 @@
+import { Tile, TrackRow } from "models.slint";
+
+// Page Albums : grille de tous les albums + page détail d'un album.
+export global AlbumsState {
+    in-out property <[Tile]> albums;
+    in-out property <string> count;
+    in-out property <int> sort-index: 0;
+    in-out property <bool> detail-open: false;
+    in-out property <string> detail-title;
+    in-out property <string> detail-artist;
+    in-out property <string> detail-meta;
+    in-out property <image> detail-cover;
+    in-out property <[TrackRow]> detail-tracks;
+
+    callback search-changed(string);
+    callback sort-selected(int);
+    callback rescan();
+    callback open(int);
+    callback play-album(int);
+    callback close();
+    callback play-all();
+    callback shuffle-all();
+    callback play-track(int);
+    callback toggle-favorite(int);
+    callback add-all-to(int);
+    callback add-track-to(int, int);
+    callback choose-cover();
+}

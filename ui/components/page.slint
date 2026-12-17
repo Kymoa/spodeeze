@@ -1,0 +1,8 @@
+// Conteneur de page : apparition en fondu à chaque changement de page.
+export component Page inherits Rectangle {
+    property <bool> shown: false;
+    opacity: root.shown ? 1.0 : 0.0;
+    animate opacity { duration: 300ms; easing: ease-out; }
+    init => { root.shown = true; }
+    @children
+}

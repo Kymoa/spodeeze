@@ -1,0 +1,14 @@
+import { EqBandRow } from "models.slint";
+
+export global EqState {
+    in-out property <bool> enabled: false;
+    in-out property <[EqBandRow]> bands;
+    in-out property <[string]> preset-names;
+    // 0 = « Personnalisé », sinon préréglage + 1.
+    in-out property <int> preset-index: 0;
+
+    callback band-changed(int, float);
+    callback toggled(bool);
+    callback preset-selected(int);
+    callback reset();
+}

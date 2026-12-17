@@ -1,0 +1,27 @@
+name: Publication
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Vérifie que l'étiquette correspond à la version
+        shell: bash
+        run: grep -q "^version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - name: Compilation
+        run: cargo build --release --locked
+      - name: Publication
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp target/release/spodeeze.exe Spodeeze.exe
+          gh release create "$GITHUB_REF_NAME" Spodeeze.exe --title "Spodeeze $GITHUB_REF_NAME" --generate-notes

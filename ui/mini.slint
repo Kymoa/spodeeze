@@ -1,0 +1,154 @@
+import { Theme } from "theme.slint";
+import { IconButton } from "components/buttons.slint";
+import { Icons } from "components/icons.slint";
+
+// Mini-lecteur : fenêtre compacte, toujours au premier plan. Ses valeurs sont poussées
+// par Rust (src/app.rs, `sync_mini`) depuis le même état de lecture que le lecteur principal.
+export component MiniWindow inherits Window {
+    title: "Spodeeze";
+    // Taille fixe : min = max = préférée (on ne peut pas combiner `width` avec min/max).
+    preferred-width: 400px;
+    preferred-height: 132px;
+    min-width: 400px;
+    max-width: 400px;
+    min-height: 132px;
+    max-height: 132px;
+    always-on-top: true;
+    background: @linear-gradient(135deg, Theme.surface-2 0%, Theme.bg 100%);
+    default-font-family: "Segoe UI";
+
+    in property <bool> has-track;
+    in property <bool> playing;
+    in property <string> track-title;
+    in property <string> track-artist;
+    in property <image> cover;
+    in property <float> position-secs;
+    in property <float> duration-secs;
+    in property <string> position-text: "0:00";
+    in property <string> duration-text: "0:00";
+
+    callback play-pause();
+    callback previous();
+    callback next();
+    callback seek-requested(float);
+    callback show-main();
+
+    HorizontalLayout {
+        padding: 14px;
+        spacing: 14px;
+
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 100px;
+                height: 100px;
+                border-radius: 10px;
+                background: Theme.surface;
+                Text {
+                    text: "♪";
+                    font-size: 32px;
+                    color: Theme.text-muted;
+                }
+                Image {
+                    source: root.cover;
+                    width: parent.width;
+                    height: parent.height;
+                    image-fit: ImageFit.cover;
+                }
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 6px;
+
+            Text {
+                text: root.has-track ? root.track-title : "Aucun morceau en lecture";
+                font-size: 14px;
+                font-weight: 600;
+                color: root.has-track ? Theme.text : Theme.text-muted;
+                overflow: elide;
+            }
+            Text {
+                text: root.track-artist;
+                font-size: 12px;
+                color: Theme.text-muted;
+                overflow: elide;
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                IconButton {
+                    size: 34px;
+                    icon: Icons.prev;
+                    filled: true;
+                    clicked => { root.previous(); }
+                }
+                IconButton {
+                    size: 38px;
+                    primary: true;
+                    filled: true;
+                    icon: root.playing ? Icons.pause : Icons.play;
+                    clicked => { root.play-pause(); }
+                }
+                IconButton {
+                    size: 34px;
+                    icon: Icons.next;
+                    filled: true;
+                    clicked => { root.next(); }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                IconButton {
+                    size: 34px;
+                    icon: Icons.expand;
+                    tip: "Lecteur complet";
+                    clicked => { root.show-main(); }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    width: 36px;
+                    text: root.position-text;
+                    font-size: 10px;
+                    color: Theme.text-muted;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: 16px;
+                    Rectangle {
+                        y: (parent.height - self.height) / 2;
+                        height: 4px;
+                        border-radius: 2px;
+                        background: Theme.border;
+                        Rectangle {
+                            x: 0px;
+                            height: parent.height;
+                            border-radius: 2px;
+                            background: Theme.accent;
+                            width: root.duration-secs > 0 ? parent.width * Math.min(1, root.position-secs / root.duration-secs) : 0px;
+                        }
+                    }
+                    TouchArea {
+                        enabled: root.has-track;
+                        clicked => {
+                            root.seek-requested(root.duration-secs * Math.max(0, Math.min(1, self.mouse-x / self.width)));
+                        }
+                    }
+                }
+                Text {
+                    width: 36px;
+                    text: root.duration-text;
+                    font-size: 10px;
+                    color: Theme.text-muted;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}

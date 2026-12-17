@@ -1,0 +1,88 @@
+import { Theme } from "../theme.slint";
+
+// Page pas encore développée : on l'indique clairement plutôt que d'afficher de fausses données.
+export component EmptyState inherits Rectangle {
+    in property <string> title;
+    in property <string> description;
+    in property <string> stage;
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 12px;
+        padding: 48px;
+
+        Text {
+            text: root.title;
+            font-size: 28px;
+            font-weight: 700;
+            color: Theme.text;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: root.description;
+            wrap: word-wrap;
+            font-size: 14px;
+            color: Theme.text-muted;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: root.stage;
+            font-size: 12px;
+            font-weight: 600;
+            color: Theme.accent;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+// État vide soigné : grosse icône dans un halo, titre et explication.
+export component Placeholder inherits Rectangle {
+    in property <string> icon;
+    in property <string> title;
+    in property <string> description;
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 10px;
+        padding: 32px;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 84px;
+                height: 84px;
+                border-radius: 42px;
+                background: Theme.accent-soft;
+                border-width: 1px;
+                border-color: Theme.accent-glow;
+                Path {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: 36px;
+                    height: 36px;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    commands: root.icon;
+                    stroke: Theme.accent-strong;
+                    stroke-width: 1.8px;
+                    stroke-line-cap: LineCap.round;
+                    stroke-line-join: LineJoin.round;
+                    fill: transparent;
+                }
+            }
+        }
+        Text {
+            text: root.title;
+            font-size: 18px;
+            font-weight: 700;
+            color: Theme.text;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: root.description;
+            font-size: 13px;
+            color: Theme.text-muted;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+}

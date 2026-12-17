@@ -1,0 +1,79 @@
+import { Theme } from "../theme.slint";
+import { PlayerState } from "../player_state.slint";
+import { LyricsState } from "../lyrics_state.slint";
+import { IconButton } from "../components/buttons.slint";
+import { Icons } from "../components/icons.slint";
+import { Placeholder } from "../components/empty_state.slint";
+
+export component LyricsView inherits Rectangle {
+    VerticalLayout {
+        padding: 32px;
+        spacing: 12px;
+
+        HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout {
+                alignment: center;
+                spacing: 4px;
+                Text {
+                    text: "Paroles";
+                    font-size: 30px;
+                    font-weight: 800;
+                    color: Theme.text;
+                }
+                Text {
+                    text: PlayerState.has-track ? PlayerState.now-title + " · " + PlayerState.now-artist : "Aucun morceau en lecture";
+                    font-size: 13px;
+                    color: Theme.text-muted;
+                    overflow: elide;
+                }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            VerticalLayout {
+                alignment: center;
+                IconButton {
+                    size: 42px;
+                    icon: Icons.file;
+                    tip: "Choisir un fichier .lrc";
+                    enabled: PlayerState.has-track;
+                    clicked => { LyricsState.choose-file(); }
+                }
+            }
+        }
+        Text {
+            text: LyricsState.status;
+            font-size: 12px;
+            color: Theme.text-faint;
+            wrap: word-wrap;
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+            border-radius: 22px;
+            border-width: 1px;
+            border-color: Theme.border;
+            background: @linear-gradient(180deg, Theme.accent.with-alpha(0.10) 0%, Theme.surface 100%);
+            clip: true;
+            if LyricsState.lines.length == 0 : Placeholder {
+                icon: Icons.file;
+                title: PlayerState.has-track ? "Pas de paroles pour ce morceau" : "Les paroles s'affichent ici";
+                description: PlayerState.has-track ? "Ajoutez un fichier .lrc avec le bouton en haut à droite, ou placez-le à côté du morceau avec le même nom." : "Lancez un morceau : si un fichier .lrc existe, les paroles défilent en rythme.";
+            }
+            VerticalLayout {
+                padding: 24px;
+                alignment: center;
+                spacing: 14px;
+                for line in LyricsState.lines : Text {
+                    text: line.text;
+                    wrap: word-wrap;
+                    horizontal-alignment: center;
+                    font-size: line.current ? 30px : 19px;
+                    font-weight: line.current ? 800 : 400;
+                    color: line.current ? Theme.accent-strong : Theme.text;
+                    opacity: Math.max(0.12, 1.0 - line.distance * 0.22);
+                    animate font-size { duration: 150ms; }
+                }
+            }
+        }
+    }
+}

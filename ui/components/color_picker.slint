@@ -1,0 +1,138 @@
+import { Theme } from "../theme.slint";
+import { SearchField } from "buttons.slint";
+
+// Choix libre de la couleur d'accent : carré saturation / luminosité, barre de teinte et code hex.
+// L'aperçu est immédiat ; la couleur n'est enregistrée qu'au relâchement de la souris.
+export component ColorPicker inherits VerticalLayout {
+    property <float> hue: Theme.accent.to-hsv().hue;
+    property <float> sat: Theme.accent.to-hsv().saturation;
+    property <float> val: Theme.accent.to-hsv().value;
+    property <string> hex: Theme.accent-hex;
+    property <bool> invalid: false;
+
+    spacing: 12px;
+    alignment: start;
+
+    function preview() { Theme.preview-custom(hsv(root.hue, root.sat, root.val)); }
+    function pick(x: float, y: float) {
+        root.sat = Math.clamp(x, 0, 1);
+        root.val = 1 - Math.clamp(y, 0, 1);
+        root.preview();
+    }
+    function commit() {
+        Theme.commit-custom();
+        root.invalid = false;
+        root.hex = Theme.accent-hex;
+    }
+
+    HorizontalLayout {
+        alignment: start;
+        Rectangle {
+            width: 320px;
+            height: 160px;
+            Rectangle {
+                border-radius: 10px;
+                background: hsv(root.hue, 1, 1);
+                Rectangle { border-radius: 10px; background: @linear-gradient(90deg, #ffffffff 0%, #ffffff00 100%); }
+                Rectangle { border-radius: 10px; background: @linear-gradient(180deg, #00000000 0%, #000000ff 100%); }
+            }
+            Rectangle {
+                width: 16px;
+                height: 16px;
+                x: root.sat * parent.width - self.width / 2;
+                y: (1 - root.val) * parent.height - self.height / 2;
+                border-radius: 8px;
+                border-width: 3px;
+                border-color: white;
+                drop-shadow-blur: 4px;
+                drop-shadow-color: #000000aa;
+            }
+            sv := TouchArea {
+                mouse-cursor: MouseCursor.crosshair;
+                moved => { root.pick(self.mouse-x / self.width, self.mouse-y / self.height); }
+                pointer-event(e) => {
+                    if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                        root.pick(self.mouse-x / self.width, self.mouse-y / self.height);
+                    }
+                    if (e.button == PointerEventButton.left && e.kind == PointerEventKind.up) {
+                        root.commit();
+                    }
+                }
+            }
+        }
+    }
+
+    HorizontalLayout {
+        alignment: start;
+        Rectangle {
+            width: 320px;
+            height: 18px;
+            Rectangle {
+                border-radius: 9px;
+                background: @linear-gradient(90deg, #ff0000 0%, #ffff00 16.66%, #00ff00 33.33%, #00ffff 50%, #0000ff 66.66%, #ff00ff 83.33%, #ff0000 100%);
+            }
+            Rectangle {
+                width: 8px;
+                height: 24px;
+                x: root.hue / 360 * parent.width - self.width / 2;
+                y: -3px;
+                border-radius: 4px;
+                background: white;
+                drop-shadow-blur: 4px;
+                drop-shadow-color: #000000aa;
+            }
+            hb := TouchArea {
+                mouse-cursor: MouseCursor.pointer;
+                function pick-hue() {
+                    root.hue = Math.clamp(self.mouse-x / self.width, 0, 1) * 359.9;
+                    root.preview();
+                }
+                moved => { self.pick-hue(); }
+                pointer-event(e) => {
+                    if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) {
+                        self.pick-hue();
+                    }
+                    if (e.button == PointerEventButton.left && e.kind == PointerEventKind.up) {
+                        root.commit();
+                    }
+                }
+            }
+        }
+    }
+
+    HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 42px;
+                height: 42px;
+                border-radius: 21px;
+                background: Theme.accent;
+            }
+        }
+        SearchField {
+            width: 200px;
+            placeholder: "#RRGGBB";
+            text <=> root.hex;
+            accepted => {
+                if (Theme.hex-entered(root.hex)) {
+                    root.invalid = false;
+                    root.hex = Theme.accent-hex;
+                    root.hue = Theme.accent.to-hsv().hue;
+                    root.sat = Theme.accent.to-hsv().saturation;
+                    root.val = Theme.accent.to-hsv().value;
+                } else {
+                    root.invalid = true;
+                }
+            }
+        }
+        Text {
+            text: root.invalid ? "Code non reconnu (ex. #ff8800)" : "Entrée pour valider";
+            font-size: 12px;
+            color: root.invalid ? #ff6b6b : Theme.text-muted;
+            vertical-alignment: center;
+        }
+    }
+}

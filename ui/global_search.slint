@@ -1,0 +1,144 @@
+import { Theme } from "theme.slint";
+import { SearchField } from "components/buttons.slint";
+import { Icons } from "components/icons.slint";
+import { ListView } from "std-widgets.slint";
+
+export struct SearchHit {
+    // 0 = morceau, 1 = album, 2 = playlist
+    kind: int,
+    label: string,
+    sub: string,
+}
+
+export global SearchState {
+    in-out property <bool> open: false;
+    in-out property <[SearchHit]> hits;
+    in-out property <string> query;
+    callback query-changed(string);
+    callback activate(int);
+}
+
+// Recherche globale (Ctrl + K) : morceaux, albums et playlists au même endroit.
+export component GlobalSearch inherits Rectangle {
+    background: #000000a0;
+    property <int> selected: 0;
+
+    init => { field.focus-input(); }
+
+    // Un clic à côté ferme la recherche
+    TouchArea { clicked => { SearchState.open = false; } }
+
+    FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                SearchState.open = false;
+                return accept;
+            }
+            if (event.text == Key.DownArrow) {
+                root.selected = Math.min(SearchState.hits.length - 1, root.selected + 1);
+                return accept;
+            }
+            if (event.text == Key.UpArrow) {
+                root.selected = Math.max(0, root.selected - 1);
+                return accept;
+            }
+            reject
+        }
+
+        Rectangle {
+            width: Math.min(620px, root.width - 80px);
+            height: Math.min(root.height - 120px, 90px + Math.min(SearchState.hits.length, 9) * 56px + (SearchState.hits.length == 0 ? 40px : 0px));
+            x: (root.width - self.width) / 2;
+            y: 70px;
+            border-radius: 22px;
+            background: Theme.surface-2;
+            border-width: 1px;
+            border-color: Theme.accent;
+            drop-shadow-blur: 36px;
+            drop-shadow-color: Theme.accent-glow;
+            // Les clics dans la carte ne ferment pas la recherche
+            TouchArea { }
+            VerticalLayout {
+                padding: 16px;
+                spacing: 10px;
+                field := SearchField {
+                    placeholder: "Rechercher un morceau, un album, une playlist…";
+                    text <=> SearchState.query;
+                    edited(t) => {
+                        root.selected = 0;
+                        SearchState.query-changed(t);
+                    }
+                    accepted => {
+                        if (SearchState.hits.length > 0) {
+                            SearchState.activate(root.selected);
+                        }
+                    }
+                }
+                if SearchState.hits.length == 0 : Text {
+                    text: SearchState.query == "" ? "Tapez pour chercher. Échap pour fermer." : "Aucun résultat.";
+                    font-size: 13px;
+                    color: Theme.text-muted;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                if SearchState.hits.length > 0 : ListView {
+                    for hit[i] in SearchState.hits : Rectangle {
+                        height: 56px;
+                        border-radius: 12px;
+                        background: (i == root.selected || ta.has-hover) ? Theme.surface-hover : transparent;
+                        ta := TouchArea {
+                            mouse-cursor: MouseCursor.pointer;
+                            clicked => { SearchState.activate(i); }
+                        }
+                        HorizontalLayout {
+                            padding-left: 12px;
+                            padding-right: 12px;
+                            spacing: 12px;
+                            VerticalLayout {
+                                alignment: center;
+                                Path {
+                                    width: 20px;
+                                    height: 20px;
+                                    viewbox-width: 24;
+                                    viewbox-height: 24;
+                                    commands: hit.kind == 0 ? Icons.note : (hit.kind == 1 ? Icons.disc : Icons.queue);
+                                    stroke: Theme.accent-strong;
+                                    stroke-width: 2px;
+                                    stroke-line-cap: LineCap.round;
+                                    stroke-line-join: LineJoin.round;
+                                    fill: transparent;
+                                }
+                            }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: 2px;
+                                Text {
+                                    text: hit.label;
+                                    font-size: 14px;
+                                    font-weight: 600;
+                                    color: Theme.text;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: hit.sub;
+                                    font-size: 12px;
+                                    color: Theme.text-muted;
+                                    overflow: elide;
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                Text {
+                                    text: hit.kind == 0 ? "Morceau" : (hit.kind == 1 ? "Album" : "Playlist");
+                                    font-size: 11px;
+                                    color: Theme.text-faint;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

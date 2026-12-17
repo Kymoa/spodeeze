@@ -1,0 +1,38 @@
+import { Theme } from "../theme.slint";
+
+export component MiniButton inherits Rectangle {
+    in property <string> label;
+    in property <string> icon;
+    in property <bool> enabled: true;
+    callback clicked;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    background: (ta.has-hover && root.enabled) ? Theme.surface-hover : transparent;
+    opacity: root.enabled ? 1.0 : 0.35;
+    if root.icon != "" : Path {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 16px;
+        height: 16px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: root.icon;
+        stroke: Theme.text;
+        stroke-width: 2px;
+        stroke-line-cap: LineCap.round;
+        stroke-line-join: LineJoin.round;
+        fill: transparent;
+    }
+    if root.icon == "" : Text {
+        text: root.label;
+        font-size: 14px;
+        color: Theme.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}

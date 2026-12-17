@@ -1,0 +1,322 @@
+import { Theme } from "../theme.slint";
+import { ModPageState } from "../mod_page_state.slint";
+import { ModPageField } from "../models.slint";
+import { Card, GhostButton, PrimaryButton, SearchField } from "../components/buttons.slint";
+import { Icons } from "../components/icons.slint";
+import { VinylProgress } from "../components/vinyl_progress.slint";
+import { ScrollView } from "std-widgets.slint";
+
+// Libellé + champ de texte.
+component FieldBlock inherits VerticalLayout {
+    in property <ModPageField> field;
+    spacing: 8px;
+    Text {
+        text: root.field.label;
+        font-size: 12px;
+        font-weight: 600;
+        color: Theme.text-muted;
+    }
+    SearchField {
+        text: root.field.value;
+        edited(t) => { ModPageState.edited(root.field.index, t); }
+    }
+}
+
+// Jaquette : aperçu carré + boutons pour choisir ou retirer l'image.
+component CoverBlock inherits VerticalLayout {
+    in property <ModPageField> field;
+    spacing: 10px;
+    alignment: start;
+    width: 200px;
+    Text {
+        text: root.field.label;
+        font-size: 12px;
+        font-weight: 600;
+        color: Theme.text-muted;
+        overflow: elide;
+    }
+    Rectangle {
+        height: 200px;
+        border-radius: 16px;
+        background: Theme.surface-2;
+        border-width: 1px;
+        border-color: Theme.border;
+        clip: true;
+        if root.field.has-preview : Image {
+            width: parent.width;
+            height: parent.height;
+            source: root.field.preview;
+            image-fit: ImageFit.cover;
+        }
+        if !root.field.has-preview : VerticalLayout {
+            alignment: center;
+            spacing: 10px;
+            HorizontalLayout {
+                alignment: center;
+                Path {
+                    width: 44px;
+                    height: 44px;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    commands: Icons.image;
+                    stroke: Theme.text-faint;
+                    stroke-width: 1.6px;
+                    stroke-line-cap: LineCap.round;
+                    stroke-line-join: LineJoin.round;
+                    fill: transparent;
+                }
+            }
+            Text {
+                text: "Aucune image";
+                font-size: 12px;
+                color: Theme.text-faint;
+                horizontal-alignment: center;
+            }
+        }
+    }
+    GhostButton {
+        text: root.field.has-preview ? "Changer l'image" : "Choisir une image";
+        clicked => { ModPageState.pick-image(root.field.index); }
+    }
+    if root.field.has-preview : GhostButton {
+        text: "Retirer";
+        clicked => { ModPageState.clear-image(root.field.index); }
+    }
+}
+
+// Une ligne du choix de dossier : pastille de sélection + chemin.
+component FolderRow inherits Rectangle {
+    in property <string> path;
+    in property <bool> selected;
+    callback clicked;
+
+    height: 46px;
+    border-radius: 14px;
+    border-width: 1px;
+    border-color: root.selected ? Theme.accent : Theme.border;
+    background: root.selected ? Theme.accent-soft : (ta.has-hover ? Theme.surface-hover : transparent);
+    animate background { duration: 150ms; }
+
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 18px;
+                height: 18px;
+                border-radius: 9px;
+                border-width: 2px;
+                border-color: root.selected ? Theme.accent : Theme.text-faint;
+                if root.selected : Rectangle {
+                    x: 3px;
+                    y: 3px;
+                    width: 8px;
+                    height: 8px;
+                    border-radius: 4px;
+                    background: Theme.accent;
+                }
+            }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.path;
+            font-size: 13px;
+            color: Theme.text;
+            overflow: elide;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Page générique d'un mod : titre, explication, champ principal, formulaire ; la barre du bas
+// (progression, message, action principale) reste toujours visible, sans défilement.
+export component ModPageView inherits Rectangle {
+    VerticalLayout {
+        ScrollView {
+            vertical-stretch: 1;
+            HorizontalLayout {
+                padding: 32px;
+                padding-bottom: 20px;
+                alignment: start;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    max-width: 940px;
+                    spacing: 18px;
+                    alignment: start;
+
+                    // En-tête : pastille d'icône + titre + explication
+                    HorizontalLayout {
+                        spacing: 18px;
+                        VerticalLayout {
+                            alignment: start;
+                            Rectangle {
+                                width: 56px;
+                                height: 56px;
+                                border-radius: 18px;
+                                background: Theme.accent-gradient;
+                                drop-shadow-blur: 18px;
+                                drop-shadow-color: Theme.accent-glow;
+                                drop-shadow-offset-y: 4px;
+                                Path {
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
+                                    width: 26px;
+                                    height: 26px;
+                                    viewbox-width: 24;
+                                    viewbox-height: 24;
+                                    commands: "M12 4 L12 15 M7 10.5 L12 15.5 L17 10.5 M5 20 L19 20";
+                                    stroke: white;
+                                    stroke-width: 2.2px;
+                                    stroke-line-cap: LineCap.round;
+                                    stroke-line-join: LineJoin.round;
+                                    fill: transparent;
+                                }
+                            }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 6px;
+                            alignment: center;
+                            Text {
+                                text: ModPageState.title;
+                                font-size: 30px;
+                                font-weight: 800;
+                                color: Theme.text;
+                            }
+                            if ModPageState.hint != "" : Text {
+                                text: ModPageState.hint;
+                                font-size: 13px;
+                                color: Theme.text-muted;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+
+                    // 1. Champ principal (le lien) et ses actions.
+                    if ModPageState.has-main || ModPageState.secondary.length > 0 : Card {
+                        if ModPageState.has-main : FieldBlock {
+                            field: ModPageState.main;
+                        }
+                        if ModPageState.secondary.length > 0 : HorizontalLayout {
+                            spacing: 10px;
+                            alignment: start;
+                            for b in ModPageState.secondary : GhostButton {
+                                text: b.label;
+                                clicked => { ModPageState.button-clicked(b.index); }
+                            }
+                        }
+                    }
+
+                    // 2. Informations (texte à gauche) et jaquette (à droite).
+                    if ModPageState.texts.length > 0 || ModPageState.images.length > 0 : Card {
+                        HorizontalLayout {
+                            spacing: 28px;
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 16px;
+                                alignment: start;
+                                for f in ModPageState.texts : FieldBlock {
+                                    field: f;
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: start;
+                                spacing: 16px;
+                                for f in ModPageState.images : CoverBlock {
+                                    field: f;
+                                }
+                            }
+                        }
+                    }
+
+                    // 3. Dossier de destination (dossiers surveillés par la bibliothèque).
+                    if ModPageState.has-folder : Card {
+                        Text {
+                            text: ModPageState.folder-label;
+                            font-size: 12px;
+                            font-weight: 600;
+                            color: Theme.text-muted;
+                        }
+                        if ModPageState.folder-options.length == 0 : Text {
+                            text: "Aucun dossier dans la bibliothèque. Ajoutez-en un depuis la page Bibliothèque.";
+                            font-size: 13px;
+                            color: Theme.text-faint;
+                            wrap: word-wrap;
+                        }
+                        for p in ModPageState.folder-options : FolderRow {
+                            path: p;
+                            selected: p == ModPageState.folder-selected;
+                            clicked => { ModPageState.choose-folder(ModPageState.folder-index, p); }
+                        }
+                    }
+
+                    // 4. Progression (visible dès qu'un traitement est en cours).
+                    if ModPageState.progress-visible : VinylProgress {
+                        value: ModPageState.progress;
+                        title: ModPageState.progress-title;
+                        detail: ModPageState.progress-detail;
+                    }
+                }
+            }
+        }
+
+        // Barre d'action toujours visible : message d'état + bouton principal.
+        if ModPageState.primary.length > 0 || ModPageState.status != "" : Rectangle {
+            background: Theme.surface;
+            Rectangle {
+                height: 1px;
+                y: 0px;
+                background: Theme.border;
+            }
+            HorizontalLayout {
+                padding-left: 32px;
+                padding-right: 32px;
+                padding-top: 14px;
+                padding-bottom: 14px;
+                spacing: 18px;
+                if ModPageState.status != "" : Rectangle {
+                    horizontal-stretch: 1;
+                    min-height: 46px;
+                    border-radius: 14px;
+                    background: Theme.accent-soft;
+                    border-width: 1px;
+                    border-color: Theme.accent-glow;
+                    HorizontalLayout {
+                        padding: 10px;
+                        padding-left: 14px;
+                        spacing: 12px;
+                        Rectangle {
+                            width: 4px;
+                            border-radius: 2px;
+                            background: Theme.accent;
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: ModPageState.status;
+                            font-size: 13px;
+                            color: Theme.text;
+                            wrap: word-wrap;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+                if ModPageState.status == "" : Rectangle { horizontal-stretch: 1; }
+                for b in ModPageState.primary : VerticalLayout {
+                    alignment: center;
+                    PrimaryButton {
+                        text: b.label;
+                        height: 46px;
+                        width: 220px;
+                        clicked => { ModPageState.button-clicked(b.index); }
+                    }
+                }
+            }
+        }
+    }
+}

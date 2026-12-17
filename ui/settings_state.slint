@@ -1,0 +1,49 @@
+import { ModRow, ModButton, ModInput } from "models.slint";
+
+export global SettingsState {
+    in-out property <string> version;
+    in-out property <string> data-dir;
+    in-out property <string> message;
+    // Image (pochette) en arrière-plan du lecteur plein écran
+    in-out property <bool> backdrop: true;
+    callback backdrop-toggled(bool);
+    // Lecture : égalisation du volume, fondu entre morceaux, vitesse
+    in-out property <bool> normalize: false;
+    callback normalize-toggled(bool);
+    in-out property <int> fade-index: 0;
+    callback fade-selected(int);
+    in-out property <int> speed-index: 1;
+    callback speed-selected(int);
+    // Panneau « Paroles / À suivre » du lecteur plein écran
+    in-out property <bool> side-panel: true;
+    // Mode épuré (style TV) : seulement pochette, titre, artiste, progression et précédent / lecture / suivant
+    in-out property <bool> minimal: false;
+    callback minimal-toggled(bool);
+    callback side-panel-toggled(bool);
+    // Mods (scripts)
+    in-out property <[ModRow]> mods;
+    in-out property <[ModButton]> mod-buttons;
+    in-out property <[ModInput]> mod-inputs;
+    callback mod-input-submitted(int, string);
+    callback mods-open-folder();
+    callback mods-reload();
+    callback mods-install();
+    // Mode développeur : créer des mods et les exporter en paquet .spmod
+    in-out property <bool> dev-mode: false;
+    callback dev-mode-toggled(bool);
+    callback dev-export(int);
+    callback dev-pack-folder();
+    callback dev-new-mod();
+    callback dev-open-doc();
+    callback mod-toggled(int);
+    callback mod-button-clicked(int);
+    callback open-data-dir();
+    callback backup-export();
+    callback backup-import();
+    callback rebuild-covers();
+    callback clear-history();
+    // Mise à jour de l'application
+    in-out property <string> update-status;
+    in-out property <bool> update-busy: false;
+    callback update-app();
+}

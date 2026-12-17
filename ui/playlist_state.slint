@@ -1,0 +1,31 @@
+import { TrackRow, PlaylistRow } from "models.slint";
+
+// Interface UI <-> contrôleur Rust pour les playlists.
+export global PlaylistState {
+    in-out property <[PlaylistRow]> playlists;
+    in-out property <[string]> names;
+    in-out property <int> selected: -1;
+    in-out property <string> rename-text;
+    in-out property <[TrackRow]> rows;
+    // Playlist cible choisie dans la bibliothèque pour « Ajouter à ».
+    in-out property <int> target-index: 0;
+    in-out property <string> message;
+    // « 12 morceaux · 48 min » pour la playlist sélectionnée
+    in-out property <string> summary;
+
+    callback create(string);
+    callback rename(string);
+    callback delete-selected();
+    callback export-m3u();
+    callback import-m3u();
+    callback select(int);
+    callback play-all();
+    callback play-row(int);
+    callback remove-row(int);
+    callback move-up(int);
+    callback move-down(int);
+    callback add-track(int);
+    callback add-track-to(int, int);
+    callback add-all-to(int);
+    callback add-all-displayed();
+}

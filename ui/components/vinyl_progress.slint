@@ -1,0 +1,156 @@
+import { Theme } from "../theme.slint";
+
+// Progression « vinyle » : un disque qui tourne au centre d'un anneau qui se remplit,
+// avec le pourcentage en grand et le détail (vitesse, temps restant) à droite.
+export component VinylProgress inherits Rectangle {
+    in property <float> value;
+    in property <string> title;
+    in property <string> detail;
+
+    // Durée inconnue (valeur négative) : l'anneau reste vide et le disque tourne seul.
+    property <bool> known: root.value >= 0;
+    property <float> v: root.known ? (root.value > 0.9995 ? 0.9995 : root.value) : 0.0;
+    // Fin de l'arc sur un cercle de rayon 56 centré en (66, 66).
+    property <float> end-x: 66 + 56 * Math.sin(root.v * 360deg);
+    property <float> end-y: 66 - 56 * Math.cos(root.v * 360deg);
+    property <angle> spin: 0deg;
+    animate spin { duration: 3.2s; iteration-count: -1; easing: linear; }
+    init => { root.spin = 360deg; }
+
+    // Reflets du disque : deux arcs opposés de 80° sur un cercle de rayon 36 (centre 46, 46),
+    // recalculés à chaque image à partir de l'angle animé, car Slint ne fait pas tourner un tracé.
+    property <string> shine: "M " + (46 + 36 * Math.sin(root.spin)) + " " + (46 - 36 * Math.cos(root.spin))
+        + " A 36 36 0 0 1 " + (46 + 36 * Math.sin(root.spin + 80deg)) + " " + (46 - 36 * Math.cos(root.spin + 80deg))
+        + " M " + (46 + 36 * Math.sin(root.spin + 180deg)) + " " + (46 - 36 * Math.cos(root.spin + 180deg))
+        + " A 36 36 0 0 1 " + (46 + 36 * Math.sin(root.spin + 260deg)) + " " + (46 - 36 * Math.cos(root.spin + 260deg));
+
+    height: 176px;
+    border-radius: 20px;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.border;
+
+    HorizontalLayout {
+        padding: 22px;
+        spacing: 28px;
+
+        Rectangle {
+            width: 132px;
+            height: 132px;
+
+            // Piste de l'anneau
+            Rectangle {
+                border-radius: 66px;
+                border-width: 8px;
+                border-color: Theme.surface-2;
+            }
+            // Arc de progression
+            Path {
+                width: 132px;
+                height: 132px;
+                viewbox-width: 132;
+                viewbox-height: 132;
+                commands: "M 66 10 A 56 56 0 " + (root.v > 0.5 ? "1" : "0") + " 1 " + root.end-x + " " + root.end-y;
+                stroke: Theme.accent-strong;
+                stroke-width: 8px;
+                stroke-line-cap: LineCap.round;
+                fill: transparent;
+            }
+            // Disque
+            Rectangle {
+                x: 20px;
+                y: 20px;
+                width: 92px;
+                height: 92px;
+                border-radius: 46px;
+                background: #08080c;
+                drop-shadow-blur: 20px;
+                drop-shadow-color: Theme.accent-glow;
+
+                // Sillons
+                Rectangle {
+                    x: 6px;
+                    y: 6px;
+                    width: 80px;
+                    height: 80px;
+                    border-radius: 40px;
+                    border-width: 1px;
+                    border-color: #ffffff12;
+                }
+                Rectangle {
+                    x: 13px;
+                    y: 13px;
+                    width: 66px;
+                    height: 66px;
+                    border-radius: 33px;
+                    border-width: 1px;
+                    border-color: #ffffff0d;
+                }
+                // Reflets : ils tournent avec le disque, ce qui rend la rotation visible.
+                Path {
+                    width: 92px;
+                    height: 92px;
+                    viewbox-width: 92;
+                    viewbox-height: 92;
+                    commands: root.shine;
+                    stroke: #ffffff2e;
+                    stroke-width: 3px;
+                    stroke-line-cap: LineCap.round;
+                    fill: transparent;
+                }
+                // Étiquette centrale, avec un repère qui tourne.
+                Rectangle {
+                    x: 31px;
+                    y: 31px;
+                    width: 30px;
+                    height: 30px;
+                    border-radius: 15px;
+                    background: Theme.accent-gradient;
+                    Rectangle {
+                        x: 12px;
+                        y: 12px;
+                        width: 6px;
+                        height: 6px;
+                        border-radius: 3px;
+                        background: #08080c;
+                    }
+                }
+                // Repère sur l'étiquette : un point qui fait le tour du centre.
+                Rectangle {
+                    x: 44px + 11px * Math.sin(root.spin);
+                    y: 44px - 11px * Math.cos(root.spin);
+                    width: 4px;
+                    height: 4px;
+                    border-radius: 2px;
+                    background: #ffffffcc;
+                }
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 4px;
+            Text {
+                text: root.title;
+                font-size: 12px;
+                font-weight: 700;
+                letter-spacing: 1.5px;
+                color: Theme.accent-strong;
+                overflow: elide;
+            }
+            Text {
+                text: root.known ? Math.round(root.v * 100) + "%" : "…";
+                font-size: 44px;
+                font-weight: 800;
+                color: Theme.text;
+            }
+            Text {
+                text: root.detail;
+                font-size: 13px;
+                color: Theme.text-muted;
+                overflow: elide;
+            }
+        }
+    }
+}

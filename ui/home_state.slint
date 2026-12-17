@@ -1,0 +1,17 @@
+import { Tile } from "models.slint";
+
+export global HomeState {
+    in-out property <string> greeting: "Bonjour";
+    in-out property <bool> library-empty: true;
+    in-out property <bool> has-last: false;
+    in-out property <string> last-title;
+    in-out property <string> last-artist;
+    in-out property <image> last-cover;
+    in-out property <[Tile]> recent;
+    in-out property <[Tile]> favorites;
+    in-out property <[Tile]> top;
+    callback resume();
+    callback play-recent(int);
+    callback play-favorite(int);
+    callback play-top(int);
+}

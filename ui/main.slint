@@ -1,0 +1,332 @@
+import { Theme, PaletteInfo } from "theme.slint";
+import { Sidebar, NavItem } from "components/sidebar.slint";
+import { PlayerBar } from "components/player_bar.slint";
+import { SettingsView } from "views/settings.slint";
+import { LibraryView } from "views/library.slint";
+import { PlaylistsView } from "views/playlists.slint";
+import { LyricsView } from "views/lyrics.slint";
+import { VisualizerView } from "views/visualizer.slint";
+import { EqualizerView } from "views/equalizer.slint";
+import { StatsView } from "views/stats.slint";
+import { HomeView } from "views/home.slint";
+import { AlbumsView } from "views/albums.slint";
+import { AlbumsState } from "albums_state.slint";
+import { Page } from "components/page.slint";
+import { LibraryState } from "library_state.slint";
+import { HomeState } from "home_state.slint";
+import { TrackRow, PlaylistRow, LyricLine, EqBandRow, StatRow, Tile } from "models.slint";
+import { PlayerState } from "player_state.slint";
+import { PlaylistState } from "playlist_state.slint";
+import { Hint } from "hint.slint";
+import { ContextState } from "context_state.slint";
+import { EditState } from "edit_state.slint";
+import { EditTrackDialog } from "views/edit_track.slint";
+import { LyricsState } from "lyrics_state.slint";
+import { EqState } from "eq_state.slint";
+import { VizState } from "viz_state.slint";
+import { StatsState, DayBar } from "stats_state.slint";
+import { SettingsState } from "settings_state.slint";
+import { GlobalSearch, SearchState, SearchHit } from "global_search.slint";
+import { MiniWindow } from "mini.slint";
+import { NowPlayingView } from "views/now_playing.slint";
+import { ModRow, ModButton, ModInput, ModPageField, ModPageButton } from "models.slint";
+import { ModPageState } from "mod_page_state.slint";
+import { ModPageView } from "views/mod_page.slint";
+
+// Éléments exportés pour être utilisables depuis Rust.
+export { ModRow, ModButton, ModInput, ModPageField, ModPageButton, ModPageState, Theme, PaletteInfo, TrackRow, PlaylistRow, LyricLine, EqBandRow, StatRow, Tile, LibraryState, AlbumsState, ContextState, EditState, HomeState, PlayerState, PlaylistState, LyricsState, EqState, VizState, StatsState, DayBar, SettingsState, SearchState, SearchHit, MiniWindow }
+
+export component MainWindow inherits Window {
+    title: "Spodeeze";
+    icon: @image-url("../assets/icons/spodeeze.png");
+    min-width: 980px;
+    min-height: 640px;
+    preferred-width: 1280px;
+    preferred-height: 800px;
+    background: Theme.bg;
+    default-font-family: "Segoe UI";
+
+    in-out property <int> current-page: 0;
+    // Une info-bulle ne doit pas survivre à un changement de page
+    changed current-page => { Hint.hide(); }
+    // Notification flottante (rien n'est affiché quand `toast-visible` est faux)
+    in-out property <string> toast;
+    in-out property <bool> toast-visible: false;
+
+    // État de la bibliothèque (rempli par Rust)
+    in property <[TrackRow]> library-rows;
+    in property <[string]> library-folders;
+    in property <string> library-status;
+    in property <string> library-count;
+    in property <bool> scanning;
+    in property <[string]> library-errors;
+    in property <[string]> library-artists;
+    in property <[string]> library-albums;
+    in property <[string]> library-genres;
+    in-out property <int> library-artist-index;
+    in-out property <int> library-album-index;
+    in-out property <int> library-genre-index;
+    in-out property <int> library-sort-index;
+    in-out property <bool> library-favorites-only;
+    in-out property <int> library-smart-index;
+    callback smart-selected(int);
+    callback favorites-toggled(bool);
+    callback artist-selected(int);
+    callback album-selected(int);
+    callback genre-selected(int);
+    callback sort-selected(int);
+    callback add-folder();
+    callback remove-folder(int);
+    callback rescan();
+    callback search-changed(string);
+
+    // Icônes de navigation (tracés SVG sur une grille 24x24)
+    property <[NavItem]> pages: [
+        { label: "Accueil", icon: "M12 3 L2 12 L5 12 L5 21 L10 21 L10 15 L14 15 L14 21 L19 21 L19 12 L22 12 Z" },
+        { label: "Bibliothèque", icon: "M3 3 L11 3 L11 11 L3 11 Z M13 3 L21 3 L21 11 L13 11 Z M3 13 L11 13 L11 21 L3 21 Z M13 13 L21 13 L21 21 L13 21 Z" },
+        { label: "Albums", icon: "M12 3 L18 5.5 L20.5 12 L18 18.5 L12 21 L6 18.5 L3.5 12 L6 5.5 Z M12 9.4 L10.2 10.2 L9.4 12 L10.2 13.8 L12 14.6 L13.8 13.8 L14.6 12 L13.8 10.2 Z" },
+        { label: "Playlists", icon: "M3 6 L15 6 L15 8 L3 8 Z M3 11 L15 11 L15 13 L3 13 Z M3 16 L10 16 L10 18 L3 18 Z M17 13 L22 16.5 L17 20 Z" },
+        { label: "Paroles", icon: "M4 5 L20 5 L20 7 L4 7 Z M4 10 L16 10 L16 12 L4 12 Z M4 15 L20 15 L20 17 L4 17 Z M4 20 L12 20 L12 22 L4 22 Z" },
+        { label: "Visualiseur", icon: "M3 13 L7 13 L7 21 L3 21 Z M9 6 L13 6 L13 21 L9 21 Z M15 10 L19 10 L19 21 L15 21 Z M21 3 L23 3 L23 21 L21 21 Z" },
+        { label: "Égaliseur", icon: "M5 3 L7 3 L7 21 L5 21 Z M11 3 L13 3 L13 21 L11 21 Z M17 3 L19 3 L19 21 L17 21 Z M3 14 L9 14 L9 17 L3 17 Z M9 6 L15 6 L15 9 L9 9 Z M15 11 L21 11 L21 14 L15 14 Z" },
+        { label: "Statistiques", icon: "M3 14 L8 14 L8 21 L3 21 Z M9.5 9 L14.5 9 L14.5 21 L9.5 21 Z M16 4 L21 4 L21 21 L16 21 Z" },
+        { label: "Paramètres", icon: "M10.2 4.8 L10.4 1.9 L13.6 1.9 L13.8 4.8 L15.8 5.7 L18.0 3.7 L20.3 6.0 L18.3 8.2 L19.2 10.2 L22.1 10.4 L22.1 13.6 L19.2 13.8 L18.3 15.8 L20.3 18.0 L18.0 20.3 L15.8 18.3 L13.8 19.2 L13.6 22.1 L10.4 22.1 L10.2 19.2 L8.2 18.3 L6.0 20.3 L3.7 18.0 L5.7 15.8 L4.8 13.8 L1.9 13.6 L1.9 10.4 L4.8 10.2 L5.7 8.2 L3.7 6.0 L6.0 3.7 L8.2 5.7 Z M15.6 12.0 L14.5 9.5 L12.0 8.4 L9.5 9.5 L8.4 12.0 L9.5 14.5 L12.0 15.6 L14.5 14.5 Z" },
+    ];
+
+    // Quand la recherche globale se ferme, le clavier revient aux raccourcis.
+    property <bool> search-open: SearchState.open;
+    changed search-open => {
+        if (!root.search-open) {
+            main-scope.focus();
+        }
+    }
+
+    // Raccourcis clavier globaux (ils ne se déclenchent pas pendant la saisie dans un champ).
+    main-scope := FocusScope {
+        width: parent.width;
+        height: parent.height;
+        init => { self.focus(); }
+        key-pressed(event) => {
+            if (event.text == " ") {
+                PlayerState.play-pause();
+                return accept;
+            }
+            if (event.modifiers.control && event.text == Key.LeftArrow) {
+                PlayerState.previous();
+                return accept;
+            }
+            if (event.modifiers.control && event.text == Key.RightArrow) {
+                PlayerState.next();
+                return accept;
+            }
+            if (event.modifiers.shift && event.text == Key.LeftArrow) {
+                PlayerState.seek-requested(Math.max(0, PlayerState.position-secs - 5));
+                return accept;
+            }
+            if (event.modifiers.shift && event.text == Key.RightArrow) {
+                PlayerState.seek-requested(Math.min(PlayerState.duration-secs, PlayerState.position-secs + 5));
+                return accept;
+            }
+            if (event.modifiers.control && event.text == Key.UpArrow) {
+                PlayerState.volume = Math.min(1, PlayerState.volume + 0.05);
+                PlayerState.volume-changed(PlayerState.volume);
+                return accept;
+            }
+            if (event.modifiers.control && event.text == Key.DownArrow) {
+                PlayerState.volume = Math.max(0, PlayerState.volume - 0.05);
+                PlayerState.volume-changed(PlayerState.volume);
+                return accept;
+            }
+            if (event.modifiers.control && event.text == "k") {
+                SearchState.open = true;
+                return accept;
+            }
+            // F1 à F9 : aller directement à une page
+            if (event.text == Key.F1) {
+                root.current-page = 0;
+                return accept;
+            }
+            if (event.text == Key.F2) {
+                root.current-page = 1;
+                return accept;
+            }
+            if (event.text == Key.F3) {
+                root.current-page = 2;
+                return accept;
+            }
+            if (event.text == Key.F4) {
+                root.current-page = 3;
+                return accept;
+            }
+            if (event.text == Key.F5) {
+                root.current-page = 4;
+                return accept;
+            }
+            if (event.text == Key.F6) {
+                root.current-page = 5;
+                return accept;
+            }
+            if (event.text == Key.F7) {
+                root.current-page = 6;
+                return accept;
+            }
+            if (event.text == Key.F8) {
+                root.current-page = 7;
+                return accept;
+            }
+            if (event.text == Key.F9) {
+                root.current-page = 8;
+                return accept;
+            }
+            reject
+        }
+    VerticalLayout {
+        HorizontalLayout {
+            Sidebar {
+                width: 248px;
+                items: root.pages;
+                extra-visible: ModPageState.visible;
+                extra: { label: ModPageState.title, icon: "M12 3 L12 14 L8 10 L6.6 11.4 L12 16.8 L17.4 11.4 L16 10 L12 14 Z M4 18 L20 18 L20 21 L4 21 Z" };
+                current-page <=> root.current-page;
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+                // Halo d'ambiance en haut de la zone de contenu
+                Rectangle {
+                    y: 0px;
+                    height: 380px;
+                    background: @linear-gradient(180deg, Theme.accent.with-alpha(0.13) 0%, transparent 100%);
+                }
+                if root.current-page == 0 : Page {
+                    HomeView {
+                        navigate(p) => { root.current-page = p; }
+                        add-folder => { root.add-folder(); }
+                    }
+                }
+                if root.current-page == 2 : Page { AlbumsView { } }
+                if root.current-page == 3 : Page { PlaylistsView { } }
+                if root.current-page == 4 : Page { LyricsView { } }
+                if root.current-page == 5 : Page { VisualizerView { } }
+                if root.current-page == 6 : Page { EqualizerView { } }
+                if root.current-page == 7 : Page { StatsView { } }
+                if root.current-page == 8 : Page { SettingsView { } }
+                if root.current-page == 9 && ModPageState.visible : Page { ModPageView { } }
+                if root.current-page == 1 : Page { LibraryView {
+                    rows: root.library-rows;
+                    folders: root.library-folders;
+                    status: root.library-status;
+                    count: root.library-count;
+                    scanning: root.scanning;
+                    errors: root.library-errors;
+                    artists: root.library-artists;
+                    albums: root.library-albums;
+                    genres: root.library-genres;
+                    artist-index <=> root.library-artist-index;
+                    album-index <=> root.library-album-index;
+                    genre-index <=> root.library-genre-index;
+                    sort-index <=> root.library-sort-index;
+                    favorites-only <=> root.library-favorites-only;
+                    smart-index <=> root.library-smart-index;
+                    smart-selected(i) => { root.smart-selected(i); }
+                    favorites-toggled(on) => { root.favorites-toggled(on); }
+                    artist-selected(i) => { root.artist-selected(i); }
+                    album-selected(i) => { root.album-selected(i); }
+                    genre-selected(i) => { root.genre-selected(i); }
+                    sort-selected(i) => { root.sort-selected(i); }
+                    add-folder => { root.add-folder(); }
+                    remove-folder(i) => { root.remove-folder(i); }
+                    rescan => { root.rescan(); }
+                    search-changed(text) => { root.search-changed(text); }
+                } }
+            }
+        }
+        PlayerBar { height: 96px; }
+    }
+    }
+
+    // Fenêtre de modification d'un morceau
+    if EditState.open : EditTrackDialog {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+    }
+
+    // Notification flottante
+    Rectangle {
+        width: Math.min(520px, root.width - 80px);
+        height: 48px;
+        x: (root.width - self.width) / 2;
+        y: root.height - 96px - 70px;
+        border-radius: 24px;
+        background: Theme.surface-2;
+        border-width: 1px;
+        border-color: Theme.accent;
+        opacity: root.toast-visible ? 1.0 : 0.0;
+        animate opacity { duration: 250ms; }
+        drop-shadow-blur: 26px;
+        drop-shadow-color: Theme.accent-glow;
+        drop-shadow-offset-y: 6px;
+        Text {
+            width: parent.width - 40px;
+            x: 20px;
+            text: root.toast;
+            font-size: 13px;
+            font-weight: 600;
+            color: Theme.text;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    // Recherche globale (Ctrl + K)
+    if SearchState.open : GlobalSearch {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+    }
+
+    // Lecteur plein écran, par-dessus toute l'interface
+    if PlayerState.player-open : NowPlayingView {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        close => {
+            PlayerState.player-open = false;
+            root.full-screen = false;
+        }
+        toggle-fullscreen => { root.full-screen = !root.full-screen; }
+        escape => {
+            if (root.full-screen) {
+                root.full-screen = false;
+            } else {
+                PlayerState.player-open = false;
+            }
+        }
+    }
+
+    // Info-bulle globale : dessinée en dernier, donc toujours au-dessus du reste
+    Rectangle {
+        visible: Hint.visible && Hint.text != "";
+        width: tip-label.preferred-width + 28px;
+        height: 30px;
+        x: Math.max(8px, Math.min(root.width - self.width - 8px, Hint.anchor-x - self.width / 2));
+        y: Hint.above ? Hint.anchor-top - self.height - 8px : Hint.anchor-top + Hint.anchor-height + 8px;
+        border-radius: 10px;
+        background: Theme.surface-2;
+        border-width: 1px;
+        border-color: Theme.border;
+        drop-shadow-blur: 16px;
+        drop-shadow-color: #000000b0;
+        tip-label := Text {
+            x: 14px;
+            y: (parent.height - self.height) / 2;
+            text: Hint.text;
+            font-size: 12px;
+            color: Theme.text;
+        }
+    }
+}

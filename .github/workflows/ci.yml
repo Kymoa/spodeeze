@@ -1,0 +1,21 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Compilation
+        run: cargo build --locked
+      - name: Tests
+        run: cargo test --locked
+      - name: Clippy (aucun avertissement toléré)
+        run: cargo clippy --locked -- -D warnings

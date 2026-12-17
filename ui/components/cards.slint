@@ -1,0 +1,122 @@
+import { Theme } from "../theme.slint";
+import { TrackMenu, AlbumMenu } from "track_menu.slint";
+
+// Carte pochette : album ou morceau. Bouton lecture au survol.
+export component AlbumTile inherits Rectangle {
+    in property <image> cover;
+    in property <string> title;
+    in property <string> subtitle;
+    callback open();
+    callback play();
+    // Menu clic droit : 0 = aucun, 1 = morceau (TrackMenu), 2 = album (AlbumMenu).
+    in property <int> menu-kind: 0;
+    in property <int> context: 0;
+    in property <int> index: 0;
+    in property <bool> favorite: false;
+
+    // Coordonnées absolues dans la fenêtre.
+    function open-menu(x: length, y: length) {
+        if (root.menu-kind == 1) {
+            tmenu.open(x, y);
+        } else if (root.menu-kind == 2) {
+            amenu.open(x, y);
+        }
+    }
+
+    border-radius: 18px;
+    background: (ta.has-hover || pta.has-hover) ? Theme.surface-hover : transparent;
+    animate background { duration: 150ms; }
+
+    ta := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.open(); }
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
+                root.open-menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+    tmenu := TrackMenu {
+        context: root.context;
+        index: root.index;
+        favorite: root.favorite;
+    }
+    amenu := AlbumMenu {
+        context: root.context;
+        index: root.index;
+    }
+
+    VerticalLayout {
+        padding: 10px;
+        spacing: 10px;
+        Rectangle {
+            height: root.width - 20px;
+            border-radius: 12px;
+            background: Theme.surface-2;
+            drop-shadow-blur: 16px;
+            drop-shadow-color: #00000080;
+            drop-shadow-offset-y: 6px;
+            Text {
+                text: "♪";
+                font-size: 38px;
+                color: Theme.text-faint;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            Image {
+                source: root.cover;
+                width: parent.width;
+                height: parent.height;
+                image-fit: ImageFit.cover;
+            }
+            Rectangle {
+                x: parent.width - self.width - 10px;
+                y: parent.height - self.height - 10px;
+                width: 44px;
+                height: 44px;
+                border-radius: 22px;
+                background: Theme.accent-gradient;
+                opacity: (ta.has-hover || pta.has-hover) ? 1.0 : 0.0;
+                animate opacity { duration: 160ms; }
+                drop-shadow-blur: 16px;
+                drop-shadow-color: Theme.accent-glow;
+                drop-shadow-offset-y: 4px;
+                Path {
+                    x: (parent.width - self.width) / 2 + 2px;
+                    y: (parent.height - self.height) / 2;
+                    width: 16px;
+                    height: 16px;
+                    viewbox-width: 14;
+                    viewbox-height: 14;
+                    commands: "M 3 0 L 14 7 L 3 14 Z";
+                    fill: white;
+                }
+                pta := TouchArea {
+                    mouse-cursor: MouseCursor.pointer;
+                    clicked => { root.play(); }
+                    pointer-event(event) => {
+                        if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
+                            root.open-menu(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                        }
+                    }
+                }
+            }
+        }
+        VerticalLayout {
+            spacing: 2px;
+            Text {
+                text: root.title;
+                font-size: 14px;
+                font-weight: 600;
+                color: Theme.text;
+                overflow: elide;
+            }
+            Text {
+                text: root.subtitle;
+                font-size: 12px;
+                color: Theme.text-muted;
+                overflow: elide;
+            }
+        }
+    }
+}

@@ -1,0 +1,153 @@
+import { Theme } from "../theme.slint";
+import { SettingsState } from "../settings_state.slint";
+import { PlaylistState } from "../playlist_state.slint";
+import { ListView } from "std-widgets.slint";
+
+export struct NavItem {
+    label: string,
+    // Tracé SVG (grille 24x24) de l'icône.
+    icon: string,
+}
+
+component NavButton inherits Rectangle {
+    in property <string> label;
+    in property <string> icon;
+    in property <bool> active;
+    callback clicked;
+
+    height: 40px;
+    border-radius: 12px;
+    background: (ta.has-hover && !root.active) ? Theme.surface-hover : transparent;
+    animate background { duration: 150ms; }
+
+    if root.active : Rectangle {
+        border-radius: 12px;
+        background: @linear-gradient(90deg, Theme.accent.with-alpha(0.28) 0%, Theme.accent.with-alpha(0.04) 100%);
+    }
+    if root.active : Rectangle {
+        x: 0px;
+        y: (parent.height - self.height) / 2;
+        width: 3px;
+        height: 20px;
+        border-radius: 2px;
+        background: Theme.accent-gradient;
+    }
+    Path {
+        x: 16px;
+        y: (parent.height - self.height) / 2;
+        width: 18px;
+        height: 18px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: root.icon;
+        fill: root.active ? Theme.accent-strong : Theme.text-muted;
+    }
+    Text {
+        x: 46px;
+        y: (parent.height - self.height) / 2;
+        text: root.label;
+        font-size: 14px;
+        font-weight: root.active ? 600 : 400;
+        color: root.active ? Theme.text : Theme.text-muted;
+    }
+    ta := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component Sidebar inherits Rectangle {
+    in property <[NavItem]> items;
+    in property <bool> extra-visible: false;
+    in property <NavItem> extra;
+    in-out property <int> current-page;
+
+    background: @linear-gradient(180deg, Theme.surface 0%, Theme.bg 100%);
+
+    VerticalLayout {
+        padding: 20px;
+        spacing: 3px;
+
+        // Logo
+        HorizontalLayout {
+            spacing: 12px;
+            padding-bottom: 16px;
+            Rectangle {
+                width: 40px;
+                height: 40px;
+                border-radius: 12px;
+                background: Theme.accent-gradient;
+                drop-shadow-blur: 14px;
+                drop-shadow-color: Theme.accent-glow;
+                drop-shadow-offset-y: 3px;
+                Path {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: 22px;
+                    height: 22px;
+                    viewbox-width: 24;
+                    viewbox-height: 24;
+                    commands: "M7 14.5 L9.5 15.5 L10.5 18 L9.5 20.5 L7 21.5 L4.5 20.5 L3.5 18 L4.5 15.5 Z M10 5 L12 5 L12 18 L10 18 Z M12 5 L20 7.5 L20 11.5 L12 9 Z";
+                    fill: white;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                Text {
+                    text: "Spodeeze";
+                    font-size: 20px;
+                    font-weight: 800;
+                    color: Theme.text;
+                }
+                Text {
+                    text: "LECTEUR MUSICAL";
+                    font-size: 9px;
+                    color: Theme.text-faint;
+                }
+            }
+        }
+
+        for item[i] in root.items : VerticalLayout {
+            spacing: 3px;
+            if i == 0 || i == 4 || i == 7 : Text {
+                text: i == 0 ? "MA MUSIQUE" : (i == 4 ? "ÉCOUTE" : "VOUS");
+                font-size: 10px;
+                font-weight: 600;
+                color: Theme.text-faint;
+                height: 26px;
+                vertical-alignment: bottom;
+            }
+            NavButton {
+                label: item.label;
+                icon: item.icon;
+                active: i == root.current-page;
+                clicked => { root.current-page = i; }
+            }
+        }
+
+        // Entrée ajoutée par un mod (page « Téléchargement »), après les entrées de l'application.
+        if root.extra-visible : NavButton {
+            label: root.extra.label;
+            icon: root.extra.icon;
+            active: root.current-page == root.items.length;
+            clicked => { root.current-page = root.items.length; }
+        }
+
+        // Espace qui pousse le numéro de version en bas
+        Rectangle { vertical-stretch: 1; }
+        Text {
+            text: "Version " + SettingsState.version;
+            font-size: 11px;
+            color: Theme.text-faint;
+            height: 26px;
+            vertical-alignment: bottom;
+        }
+    }
+
+    // Filet de séparation
+    Rectangle {
+        x: parent.width - 1px;
+        width: 1px;
+        background: Theme.border;
+    }
+}

@@ -1,0 +1,154 @@
+import { Theme } from "../theme.slint";
+import { EditState } from "../edit_state.slint";
+import { SearchField, IconButton } from "../components/buttons.slint";
+import { Icons } from "../components/icons.slint";
+
+component Field inherits VerticalLayout {
+    in property <string> label;
+    spacing: 6px;
+    Text {
+        text: root.label;
+        font-size: 10px;
+        font-weight: 600;
+        color: Theme.text-faint;
+    }
+    @children
+}
+
+// Fenêtre de modification d'un morceau, affichée par-dessus toute l'interface.
+export component EditTrackDialog inherits Rectangle {
+    Rectangle { background: #000000b8; }
+    TouchArea { }
+
+    Rectangle {
+        width: Math.min(580px, parent.width - 48px);
+        height: Math.min(parent.height - 48px, 640px);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 24px;
+        background: Theme.surface-2;
+        border-width: 1px;
+        border-color: Theme.border;
+        drop-shadow-blur: 50px;
+        drop-shadow-color: #000000d0;
+        drop-shadow-offset-y: 14px;
+
+        VerticalLayout {
+            padding: 28px;
+            spacing: 16px;
+
+            VerticalLayout {
+                spacing: 4px;
+                Text {
+                    text: EditState.album-mode ? "Modifier l'album" : "Modifier le morceau";
+                    font-size: 24px;
+                    font-weight: 800;
+                    color: Theme.text;
+                }
+                Text {
+                    text: EditState.file-name;
+                    font-size: 12px;
+                    color: Theme.text-faint;
+                    overflow: elide;
+                }
+            }
+
+            if !EditState.album-mode : Field {
+                label: "TITRE";
+                SearchField {
+                    placeholder: "Titre du morceau";
+                    text <=> EditState.title;
+                }
+            }
+            Field {
+                label: "ARTISTE";
+                SearchField {
+                    placeholder: "Artiste";
+                    text <=> EditState.artist;
+                }
+            }
+            Field {
+                label: "ALBUM";
+                SearchField {
+                    placeholder: "Album";
+                    text <=> EditState.album;
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 16px;
+                Rectangle {
+                    width: 72px;
+                    height: 72px;
+                    border-radius: 14px;
+                    background: Theme.surface;
+                    Text {
+                        text: "♪";
+                        font-size: 28px;
+                        color: Theme.text-faint;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    Image {
+                        source: EditState.cover;
+                        width: parent.width;
+                        height: parent.height;
+                        image-fit: ImageFit.cover;
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 8px;
+                    HorizontalLayout {
+                        alignment: start;
+                        IconButton {
+                            icon: Icons.image;
+                            label: EditState.whole-album ? "Changer la pochette de l'album" : "Changer la pochette du morceau";
+                            clicked => { EditState.choose-cover(); }
+                        }
+                    }
+                    if !EditState.album-mode : HorizontalLayout {
+                        alignment: start;
+                        IconButton {
+                            icon: EditState.whole-album ? Icons.check : Icons.circle;
+                            on: EditState.whole-album;
+                            label: "Appliquer artiste et album à tout l'album";
+                            clicked => { EditState.whole-album = !EditState.whole-album; }
+                        }
+                    }
+                }
+            }
+
+            Text {
+                text: EditState.error;
+                font-size: 12px;
+                color: #ff7a7a;
+                wrap: word-wrap;
+            }
+            Text {
+                text: "Vos fichiers musicaux ne sont pas modifiés : ces informations sont enregistrées dans Spodeeze et conservées lors des prochaines analyses.";
+                font-size: 11px;
+                color: Theme.text-faint;
+                wrap: word-wrap;
+            }
+
+            Rectangle { vertical-stretch: 1; }
+
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: end;
+                IconButton {
+                    icon: Icons.close;
+                    label: "Annuler";
+                    clicked => { EditState.cancel(); }
+                }
+                IconButton {
+                    primary: true;
+                    icon: Icons.check;
+                    label: "Enregistrer";
+                    clicked => { EditState.save(); }
+                }
+            }
+        }
+    }
+}

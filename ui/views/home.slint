@@ -1,0 +1,191 @@
+import { Theme } from "../theme.slint";
+import { HomeState } from "../home_state.slint";
+import { Tile } from "../models.slint";
+import { AlbumTile } from "../components/cards.slint";
+import { PrimaryButton, IconButton } from "../components/buttons.slint";
+import { Icons } from "../components/icons.slint";
+import { ScrollView } from "std-widgets.slint";
+
+// Rangée de vignettes à défilement horizontal.
+component TileRow inherits Rectangle {
+    in property <string> title;
+    in property <[Tile]> tiles;
+    // Menu clic droit des vignettes : 1 = morceaux, 2 = albums ; `context` : voir ContextState
+    in property <int> menu-kind: 0;
+    in property <int> context: 0;
+    callback play(int);
+
+    height: 292px;
+    VerticalLayout {
+        spacing: 6px;
+        Text {
+            text: root.title;
+            font-size: 19px;
+            font-weight: 700;
+            color: Theme.text;
+            height: 30px;
+        }
+        ScrollView {
+            height: 250px;
+            content-width: root.tiles.length * 184px;
+            content-height: 232px;
+            for t[i] in root.tiles : AlbumTile {
+                x: i * 184px;
+                y: 0px;
+                width: 172px;
+                height: 232px;
+                menu-kind: root.menu-kind;
+                context: root.context;
+                index: i;
+                favorite: t.favorite;
+                cover: t.cover;
+                title: t.title;
+                subtitle: t.subtitle;
+                open => { root.play(i); }
+                play => { root.play(i); }
+            }
+        }
+    }
+}
+
+export component HomeView inherits Rectangle {
+    callback navigate(int);
+    callback add-folder();
+
+    ScrollView {
+        VerticalLayout {
+            padding-left: 36px;
+            padding-right: 36px;
+            padding-top: 32px;
+            padding-bottom: 24px;
+            spacing: 26px;
+            alignment: start;
+
+            VerticalLayout {
+                spacing: 4px;
+                Text {
+                    text: HomeState.greeting;
+                    font-size: 36px;
+                    font-weight: 800;
+                    color: Theme.text;
+                }
+                Text {
+                    text: HomeState.library-empty ? "Bienvenue sur Spodeeze. Commençons par ajouter votre musique." : "Prêt à écouter ? Reprenez où vous en étiez ou découvrez votre bibliothèque.";
+                    font-size: 14px;
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
+                }
+            }
+
+            // ---- Mise en avant ----
+            Rectangle {
+                height: 178px;
+                border-radius: 28px;
+                border-width: 1px;
+                border-color: Theme.border;
+                background: @linear-gradient(120deg, Theme.accent.with-alpha(0.42) 0%, Theme.accent.with-alpha(0.08) 60%, transparent 100%);
+                drop-shadow-blur: 30px;
+                drop-shadow-color: Theme.accent.with-alpha(0.18);
+                drop-shadow-offset-y: 10px;
+                HorizontalLayout {
+                    padding: 24px;
+                    spacing: 26px;
+                    Rectangle {
+                        width: 130px;
+                        height: 130px;
+                        border-radius: 18px;
+                        background: Theme.surface-2;
+                        drop-shadow-blur: 22px;
+                        drop-shadow-color: #00000090;
+                        drop-shadow-offset-y: 8px;
+                        Text {
+                            text: "♪";
+                            font-size: 48px;
+                            color: Theme.text-faint;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        Image {
+                            source: HomeState.last-cover;
+                            width: parent.width;
+                            height: parent.height;
+                            image-fit: ImageFit.cover;
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 6px;
+                        Text {
+                            text: HomeState.has-last ? "REPRENDRE L'ÉCOUTE" : (HomeState.library-empty ? "PREMIERS PAS" : "À VOUS DE JOUER");
+                            font-size: 11px;
+                            font-weight: 700;
+                            color: Theme.accent-strong;
+                        }
+                        Text {
+                            text: HomeState.has-last ? HomeState.last-title : (HomeState.library-empty ? "Ajoutez un dossier de musique" : "Choisissez un morceau dans la bibliothèque");
+                            font-size: 26px;
+                            font-weight: 800;
+                            color: Theme.text;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: HomeState.has-last ? HomeState.last-artist : "";
+                            font-size: 15px;
+                            color: Theme.text-muted;
+                            overflow: elide;
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 10px;
+                            padding-top: 8px;
+                            if HomeState.has-last : IconButton {
+                                size: 42px;
+                                primary: true;
+                                filled: true;
+                                icon: Icons.play;
+                                label: "Lire";
+                                clicked => { HomeState.resume(); }
+                            }
+                            if HomeState.library-empty : PrimaryButton {
+                                text: "Ajouter un dossier";
+                                clicked => {
+                                    root.add-folder();
+                                    root.navigate(1);
+                                }
+                            }
+                            if !HomeState.library-empty : IconButton {
+                                size: 42px;
+                                icon: Icons.grid;
+                                label: "Bibliothèque";
+                                clicked => { root.navigate(1); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if HomeState.recent.length > 0 : TileRow {
+                title: "Ajoutés récemment";
+                menu-kind: 2;
+                context: 5;
+                tiles: HomeState.recent;
+                play(i) => { HomeState.play-recent(i); }
+            }
+            if HomeState.favorites.length > 0 : TileRow {
+                title: "Vos favoris";
+                menu-kind: 1;
+                context: 3;
+                tiles: HomeState.favorites;
+                play(i) => { HomeState.play-favorite(i); }
+            }
+            if HomeState.top.length > 0 : TileRow {
+                title: "Les plus écoutés";
+                menu-kind: 1;
+                context: 4;
+                tiles: HomeState.top;
+                play(i) => { HomeState.play-top(i); }
+            }
+        }
+    }
+}

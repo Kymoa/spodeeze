@@ -1,0 +1,352 @@
+import { Theme } from "../theme.slint";
+import { PlayerState } from "../player_state.slint";
+import { PlaylistState } from "../playlist_state.slint";
+import { AlbumsState } from "../albums_state.slint";
+import { SearchField, IconButton } from "../components/buttons.slint";
+import { Dropdown, AddMenu } from "../components/dropdown.slint";
+import { AlbumTile } from "../components/cards.slint";
+import { TrackMenu } from "../components/track_menu.slint";
+import { Icons } from "../components/icons.slint";
+import { ListView, ScrollView } from "std-widgets.slint";
+
+export component AlbumsView inherits Rectangle {
+    VerticalLayout {
+        padding-left: 36px;
+        padding-right: 36px;
+        padding-top: 30px;
+        padding-bottom: 12px;
+        spacing: 18px;
+
+        // ================= Liste de tous les albums =================
+        if !AlbumsState.detail-open : VerticalLayout {
+            vertical-stretch: 1;
+            spacing: 18px;
+
+            HorizontalLayout {
+                spacing: 12px;
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 3px;
+                    Text {
+                        text: "Albums";
+                        font-size: 32px;
+                        font-weight: 800;
+                        color: Theme.text;
+                    }
+                    Text {
+                        text: AlbumsState.count;
+                        font-size: 13px;
+                        color: Theme.text-muted;
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                VerticalLayout {
+                    alignment: center;
+                    IconButton {
+                        size: 40px;
+                        icon: Icons.refresh;
+                        tip: "Actualiser la bibliothèque";
+                        clicked => { AlbumsState.rescan(); }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 12px;
+                SearchField {
+                    horizontal-stretch: 1;
+                    placeholder: "Rechercher un album ou un artiste…";
+                    edited(text) => { AlbumsState.search-changed(text); }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Dropdown {
+                        label: "Trier";
+                        icon: Icons.sort;
+                        tip: "Trier les albums";
+                        show-value: true;
+                        options: ["Titre (A → Z)", "Artiste", "Année (récente d'abord)", "Ajoutés récemment"];
+                        selected-index <=> AlbumsState.sort-index;
+                        selected(i) => { AlbumsState.sort-selected(i); }
+                    }
+                }
+            }
+
+            if AlbumsState.albums.length == 0 : VerticalLayout {
+                vertical-stretch: 1;
+                alignment: center;
+                spacing: 12px;
+                Text {
+                    text: "Aucun album";
+                    font-size: 20px;
+                    font-weight: 700;
+                    color: Theme.text;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: "Ajoutez un dossier de musique dans la Bibliothèque, ou modifiez votre recherche.";
+                    font-size: 14px;
+                    color: Theme.text-muted;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
+            }
+
+            if AlbumsState.albums.length > 0 : agrid := ScrollView {
+                vertical-stretch: 1;
+                property <int> cols: Math.max(1, Math.floor(self.visible-width / 196px));
+                property <length> cell-w: self.visible-width / self.cols;
+                property <length> cell-h: self.cell-w + 66px;
+                content-width: self.visible-width;
+                content-height: Math.ceil(AlbumsState.albums.length / self.cols) * self.cell-h + 16px;
+                for album[i] in AlbumsState.albums : AlbumTile {
+                    menu-kind: 2;
+                    context: 6;
+                    index: i;
+                    x: Math.mod(i, agrid.cols) * agrid.cell-w;
+                    y: Math.floor(i / agrid.cols) * agrid.cell-h;
+                    width: agrid.cell-w - 8px;
+                    height: agrid.cell-h - 8px;
+                    cover: album.cover;
+                    title: album.title;
+                    subtitle: album.subtitle;
+                    open => { AlbumsState.open(i); }
+                    play => { AlbumsState.play-album(i); }
+                }
+            }
+        }
+
+        // ================= Détail d'un album =================
+        if AlbumsState.detail-open : VerticalLayout {
+            vertical-stretch: 1;
+            spacing: 22px;
+
+            HorizontalLayout {
+                IconButton {
+                    size: 40px;
+                    icon: Icons.chevron-left;
+                    label: "Albums";
+                    clicked => { AlbumsState.close(); }
+                }
+                Rectangle { horizontal-stretch: 1; }
+            }
+
+            HorizontalLayout {
+                spacing: 30px;
+                Rectangle {
+                    width: 210px;
+                    height: 210px;
+                    border-radius: 20px;
+                    background: Theme.surface-2;
+                    drop-shadow-blur: 30px;
+                    drop-shadow-color: Theme.accent.with-alpha(0.30);
+                    drop-shadow-offset-y: 10px;
+                    Text {
+                        text: "♪";
+                        font-size: 64px;
+                        color: Theme.text-faint;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    Image {
+                        source: AlbumsState.detail-cover;
+                        width: parent.width;
+                        height: parent.height;
+                        image-fit: ImageFit.cover;
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 6px;
+                    Text {
+                        text: "ALBUM";
+                        font-size: 11px;
+                        font-weight: 700;
+                        color: Theme.accent-strong;
+                    }
+                    Text {
+                        text: AlbumsState.detail-title;
+                        font-size: 36px;
+                        font-weight: 800;
+                        color: Theme.text;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: AlbumsState.detail-artist;
+                        font-size: 17px;
+                        color: Theme.text-muted;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: AlbumsState.detail-meta;
+                        font-size: 13px;
+                        color: Theme.text-faint;
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        padding-top: 12px;
+                        IconButton {
+                            size: 46px;
+                            primary: true;
+                            filled: true;
+                            icon: Icons.play;
+                            label: "Lire";
+                            clicked => { AlbumsState.play-all(); }
+                        }
+                        IconButton {
+                            size: 46px;
+                            icon: Icons.shuffle;
+                            tip: "Lecture aléatoire";
+                            clicked => { AlbumsState.shuffle-all(); }
+                        }
+                        AddMenu {
+                            width: 46px;
+                            height: 46px;
+                            border-radius: 23px;
+                            border-width: 1px;
+                            border-color: Theme.border;
+                            names: PlaylistState.names;
+                            tip: "Ajouter l'album à une playlist";
+                            title: "AJOUTER L'ALBUM À…";
+                            chosen(p) => { AlbumsState.add-all-to(p); }
+                            Path {
+                                x: 14px;
+                                y: 14px;
+                                width: 18px;
+                                height: 18px;
+                                viewbox-width: 24;
+                                viewbox-height: 24;
+                                commands: Icons.playlist-add;
+                                stroke: Theme.text;
+                                stroke-width: 2px;
+                                stroke-line-cap: LineCap.round;
+                                stroke-line-join: LineJoin.round;
+                                fill: transparent;
+                            }
+                        }
+                        IconButton {
+                            size: 46px;
+                            icon: Icons.image;
+                            tip: "Choisir une autre pochette";
+                            clicked => { AlbumsState.choose-cover(); }
+                        }
+                    }
+                }
+            }
+
+            ListView {
+                vertical-stretch: 1;
+                for row[i] in AlbumsState.detail-tracks : Rectangle {
+                    property <bool> is-playing: PlayerState.has-track && row.title == PlayerState.now-title && row.artist == PlayerState.now-artist;
+                    height: 54px;
+                    border-radius: 12px;
+                    background: is-playing ? Theme.accent-soft : (tta.has-hover ? Theme.surface-hover : transparent);
+                    animate background { duration: 120ms; }
+                    tta := TouchArea {
+                        double-clicked => { AlbumsState.play-track(i); }
+                        pointer-event(event) => {
+                        if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
+                            ctxmenu.open(self.absolute-position.x + self.mouse-x,
+                                             self.absolute-position.y + self.mouse-y);
+                        }
+                    }
+                    }
+                    ctxmenu := TrackMenu {
+                        context: 1;
+                        index: i;
+                        favorite: row.favorite;
+                    }
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 12px;
+                        spacing: 14px;
+                        Rectangle {
+                            width: 28px;
+                            Text {
+                                visible: !tta.has-hover;
+                                text: "\{i + 1}";
+                                font-size: 14px;
+                                color: is-playing ? Theme.accent-strong : Theme.text-muted;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                            Path {
+                                visible: tta.has-hover;
+                                x: (parent.width - self.width) / 2 + 1px;
+                                y: (parent.height - self.height) / 2;
+                                width: 14px;
+                                height: 14px;
+                                viewbox-width: 24;
+                                viewbox-height: 24;
+                                commands: Icons.play;
+                                fill: Theme.text;
+                            }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            Text {
+                                text: row.title;
+                                font-size: 14px;
+                                font-weight: 600;
+                                color: is-playing ? Theme.accent-strong : Theme.text;
+                                overflow: elide;
+                            }
+                        }
+                        Text {
+                            width: 56px;
+                            text: row.duration;
+                            font-size: 13px;
+                            color: Theme.text-muted;
+                            horizontal-alignment: right;
+                            vertical-alignment: center;
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 28px;
+                                height: 28px;
+                                Path {
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
+                                    width: 17px;
+                                    height: 17px;
+                                    viewbox-width: 24;
+                                    viewbox-height: 24;
+                                    commands: Icons.heart;
+                                    stroke: row.favorite ? Theme.accent-strong : Theme.text-faint;
+                                    stroke-width: 2px;
+                                    stroke-line-cap: LineCap.round;
+                                    stroke-line-join: LineJoin.round;
+                                    fill: row.favorite ? Theme.accent-strong : transparent;
+                                }
+                                TouchArea {
+                                    mouse-cursor: MouseCursor.pointer;
+                                    clicked => { AlbumsState.toggle-favorite(i); }
+                                }
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            AddMenu {
+                                width: 28px;
+                                height: 28px;
+                                names: PlaylistState.names;
+                                chosen(p) => { AlbumsState.add-track-to(i, p); }
+                                Text {
+                                    text: "+";
+                                    font-size: 18px;
+                                    color: Theme.text-muted;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

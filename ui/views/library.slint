@@ -1,0 +1,634 @@
+import { Theme } from "../theme.slint";
+import { PlayerState } from "../player_state.slint";
+import { PlaylistState } from "../playlist_state.slint";
+import { LibraryState } from "../library_state.slint";
+import { TrackRow } from "../models.slint";
+import { PrimaryButton, SearchField, IconButton } from "../components/buttons.slint";
+import { Icons } from "../components/icons.slint";
+import { Dropdown, AddMenu } from "../components/dropdown.slint";
+import { AlbumTile } from "../components/cards.slint";
+import { TrackMenu } from "../components/track_menu.slint";
+import { ListView, ScrollView } from "std-widgets.slint";
+
+export component LibraryView inherits Rectangle {
+    in property <[TrackRow]> rows;
+    in property <[string]> folders;
+    in property <string> status;
+    in property <string> count;
+    in property <bool> scanning;
+    in property <[string]> errors;
+    in property <[string]> artists;
+    in property <[string]> albums;
+    in property <[string]> genres;
+    in-out property <int> artist-index;
+    in-out property <int> album-index;
+    in-out property <int> genre-index;
+    in-out property <int> sort-index;
+    in-out property <bool> favorites-only;
+    in-out property <int> smart-index;
+    callback smart-selected(int);
+    callback favorites-toggled(bool);
+    callback artist-selected(int);
+    callback album-selected(int);
+    callback genre-selected(int);
+    callback sort-selected(int);
+    callback add-folder();
+    callback remove-folder(int);
+    callback rescan();
+    callback search-changed(string);
+
+    property <bool> any-filter: root.artist-index > 0 || root.album-index > 0 || root.genre-index > 0 || root.favorites-only || root.smart-index > 0;
+
+    VerticalLayout {
+        padding-left: 36px;
+        padding-right: 36px;
+        padding-top: 30px;
+        padding-bottom: 12px;
+        spacing: 18px;
+
+        // ---- En-tête ----
+        HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout {
+                alignment: center;
+                spacing: 3px;
+                Text {
+                    text: "Bibliothèque";
+                    font-size: 32px;
+                    font-weight: 800;
+                    color: Theme.text;
+                }
+                Text {
+                    text: root.scanning ? root.status : root.count;
+                    font-size: 13px;
+                    color: Theme.text-muted;
+                    overflow: elide;
+                }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            VerticalLayout {
+                alignment: center;
+                HorizontalLayout {
+                    spacing: 10px;
+                    if root.rows.length > 0 : AddMenu {
+                        width: 40px;
+                        height: 40px;
+                        border-radius: 20px;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        names: PlaylistState.names;
+                        tip: "Ajouter les morceaux affichés à une playlist";
+                        title: "AJOUTER LES MORCEAUX AFFICHÉS À…";
+                        chosen(p) => { PlaylistState.add-all-to(p); }
+                        Path {
+                            x: 11px;
+                            y: 11px;
+                            width: 18px;
+                            height: 18px;
+                            viewbox-width: 24;
+                            viewbox-height: 24;
+                            commands: Icons.playlist-add;
+                            stroke: Theme.text;
+                            stroke-width: 2px;
+                            stroke-line-cap: LineCap.round;
+                            stroke-line-join: LineJoin.round;
+                            fill: transparent;
+                        }
+                    }
+                    if root.errors.length > 0 : IconButton {
+                        size: 40px;
+                        icon: Icons.warning;
+                        label: "\{root.errors.length}";
+                        tip: "Fichiers illisibles : cliquer pour voir";
+                        clicked => { errors-popup.show(); }
+                    }
+                    IconButton {
+                        size: 40px;
+                        primary: true;
+                        icon: Icons.folder;
+                        label: "\{root.folders.length}";
+                        tip: "Dossiers surveillés";
+                        clicked => { folders-popup.show(); }
+                    }
+                }
+            }
+        }
+
+        // ---- Recherche, tri, mode d'affichage ----
+        HorizontalLayout {
+            spacing: 12px;
+            SearchField {
+                horizontal-stretch: 1;
+                placeholder: "Rechercher un titre, un artiste, un album, un genre…";
+                edited(text) => { root.search-changed(text); }
+            }
+            VerticalLayout {
+                alignment: center;
+                Dropdown {
+                    label: "Trier";
+                    icon: Icons.sort;
+                    tip: "Trier la liste";
+                    show-value: true;
+                    options: ["Artiste", "Titre", "Album", "Durée", "Année (récente d'abord)"];
+                    selected-index <=> root.sort-index;
+                    selected(i) => { root.sort-selected(i); }
+                }
+            }
+            Rectangle {
+                height: 42px;
+                border-radius: 21px;
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.border;
+                HorizontalLayout {
+                    padding: 5px;
+                    spacing: 4px;
+                    IconButton {
+                        size: 32px;
+                        icon: Icons.rows;
+                        on: LibraryState.view-mode == 0;
+                        tip: "Vue en liste";
+                        clicked => { LibraryState.view-mode = 0; }
+                    }
+                    IconButton {
+                        size: 32px;
+                        icon: Icons.grid;
+                        on: LibraryState.view-mode == 1;
+                        tip: "Vue en albums";
+                        clicked => { LibraryState.view-mode = 1; }
+                    }
+                }
+            }
+        }
+
+        // ---- Filtres ----
+        HorizontalLayout {
+            spacing: 8px;
+            VerticalLayout {
+                alignment: center;
+                Text {
+                    text: "FILTRES";
+                    font-size: 10px;
+                    font-weight: 600;
+                    color: Theme.text-faint;
+                }
+            }
+            Dropdown {
+                label: "Artiste";
+                icon: Icons.user;
+                tip: "Filtrer par artiste";
+                options: root.artists;
+                selected-index <=> root.artist-index;
+                selected(i) => { root.artist-selected(i); }
+            }
+            Dropdown {
+                label: "Album";
+                icon: Icons.disc;
+                tip: "Filtrer par album";
+                options: root.albums;
+                selected-index <=> root.album-index;
+                selected(i) => { root.album-selected(i); }
+            }
+            Dropdown {
+                label: "Genre";
+                icon: Icons.tag;
+                tip: "Filtrer par genre";
+                options: root.genres;
+                selected-index <=> root.genre-index;
+                selected(i) => { root.genre-selected(i); }
+            }
+            Dropdown {
+                label: "Listes";
+                icon: Icons.sliders;
+                tip: "Listes intelligentes : jamais écoutés, ajoutés récemment, plus écoutés, doublons";
+                options: ["Toutes les listes", "Jamais écoutés", "Ajoutés ce mois-ci", "Les plus écoutés", "Doublons"];
+                selected-index <=> root.smart-index;
+                selected(i) => { root.smart-selected(i); }
+            }
+            VerticalLayout {
+                alignment: center;
+                IconButton {
+                    size: 38px;
+                    icon: Icons.heart;
+                    on: root.favorites-only;
+                    filled: root.favorites-only;
+                    tip: "Favoris uniquement";
+                    clicked => {
+                        root.favorites-only = !root.favorites-only;
+                        root.favorites-toggled(root.favorites-only);
+                    }
+                }
+            }
+            if root.any-filter : VerticalLayout {
+                alignment: center;
+                IconButton {
+                    size: 38px;
+                    icon: Icons.close;
+                    tip: "Réinitialiser les filtres";
+                    clicked => { LibraryState.reset-filters(); }
+                }
+            }
+            Rectangle { horizontal-stretch: 1; }
+        }
+
+        if !root.scanning && root.status != "" : Text {
+            text: root.status;
+            font-size: 11px;
+            color: Theme.text-faint;
+            wrap: word-wrap;
+        }
+
+        // ---- État vide ----
+        if root.rows.length == 0 : VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            spacing: 14px;
+            Path {
+                width: 64px;
+                height: 64px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: "M7 14.5 L9.5 15.5 L10.5 18 L9.5 20.5 L7 21.5 L4.5 20.5 L3.5 18 L4.5 15.5 Z M10 5 L12 5 L12 18 L10 18 Z M12 5 L20 7.5 L20 11.5 L12 9 Z";
+                fill: Theme.text-faint;
+                opacity: 0.6;
+            }
+            Text {
+                text: root.folders.length == 0 ? "Votre bibliothèque est vide" : "Aucun morceau ne correspond";
+                font-size: 20px;
+                font-weight: 700;
+                color: Theme.text;
+                horizontal-alignment: center;
+            }
+            Text {
+                text: root.folders.length == 0 ? "Ajoutez un dossier contenant votre musique : Spodeeze la lit sur place, sans jamais la déplacer." : "Essayez d'autres mots-clés ou réinitialisez les filtres.";
+                font-size: 14px;
+                color: Theme.text-muted;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+            if root.folders.length == 0 : HorizontalLayout {
+                alignment: center;
+                PrimaryButton {
+                    text: "Ajouter un dossier";
+                    clicked => { root.add-folder(); }
+                }
+            }
+        }
+
+        // ---- Liste de morceaux ----
+        if root.rows.length > 0 && LibraryState.view-mode == 0 : VerticalLayout {
+            vertical-stretch: 1;
+            spacing: 6px;
+            HorizontalLayout {
+                padding-left: 72px;
+                padding-right: 101px;
+                spacing: 14px;
+                Text {
+                    horizontal-stretch: 3;
+                    preferred-width: 0px;
+                    text: "TITRE";
+                    font-size: 10px;
+                    font-weight: 600;
+                    color: Theme.text-faint;
+                }
+                Rectangle {
+                    horizontal-stretch: 2;
+                    preferred-width: 0px;
+                    Text {
+                        x: 0px;
+                        width: parent.width;
+                        height: parent.height;
+                        text: "ALBUM";
+                        font-size: 10px;
+                        font-weight: 600;
+                        color: Theme.text-faint;
+                        vertical-alignment: center;
+                    }
+                }
+                Text {
+                    width: 60px;
+                    text: "DURÉE";
+                    font-size: 10px;
+                    font-weight: 600;
+                    color: Theme.text-faint;
+                    horizontal-alignment: right;
+                }
+            }
+            ListView {
+                vertical-stretch: 1;
+                for row[i] in root.rows : Rectangle {
+                    property <bool> is-playing: PlayerState.has-track && row.title == PlayerState.now-title && row.artist == PlayerState.now-artist;
+                    height: 62px;
+                    border-radius: 12px;
+                    background: is-playing ? Theme.accent-soft : (ta.has-hover ? Theme.surface-hover : transparent);
+                    animate background { duration: 120ms; }
+                    ta := TouchArea {
+                        double-clicked => { PlayerState.play-row(i); }
+                        pointer-event(event) => {
+                        if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
+                            ctxmenu.open(self.absolute-position.x + self.mouse-x,
+                                             self.absolute-position.y + self.mouse-y);
+                        }
+                    }
+                    }
+                    ctxmenu := TrackMenu {
+                        context: 0;
+                        index: i;
+                        favorite: row.favorite;
+                    }
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 12px;
+                        spacing: 14px;
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 46px;
+                                height: 46px;
+                                border-radius: 9px;
+                                background: Theme.surface-2;
+                                Text {
+                                    text: "♪";
+                                    font-size: 18px;
+                                    color: Theme.text-faint;
+                                }
+                                Image {
+                                    source: row.cover;
+                                    width: parent.width;
+                                    height: parent.height;
+                                    image-fit: ImageFit.cover;
+                                }
+                                if is-playing && !ta.has-hover : Rectangle {
+                                    border-radius: 9px;
+                                    background: #00000090;
+                                    for k in [0, 1, 2] : Rectangle {
+                                        width: 4px;
+                                        height: 6px + 16px * (0.5 + 0.5 * Math.sin(1rad * (animation-tick() / 1s * 7 + k * 1.3)));
+                                        x: 12px + k * 9px;
+                                        y: parent.height - 12px - self.height;
+                                        border-radius: 2px;
+                                        background: Theme.accent-strong;
+                                    }
+                                }
+                                if ta.has-hover : Rectangle {
+                                    border-radius: 9px;
+                                    background: #000000a0;
+                                    Path {
+                                        x: (parent.width - self.width) / 2 + 1px;
+                                        y: (parent.height - self.height) / 2;
+                                        width: 16px;
+                                        height: 16px;
+                                        viewbox-width: 14;
+                                        viewbox-height: 14;
+                                        commands: "M 3 0 L 14 7 L 3 14 Z";
+                                        fill: white;
+                                    }
+                                }
+                            }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 3;
+                            preferred-width: 0px;
+                            alignment: center;
+                            spacing: 2px;
+                            Text {
+                                text: row.title;
+                                font-size: 14px;
+                                font-weight: 600;
+                                color: is-playing ? Theme.accent-strong : Theme.text;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: row.artist;
+                                font-size: 12px;
+                                color: Theme.text-muted;
+                                overflow: elide;
+                            }
+                        }
+                        Rectangle {
+                            horizontal-stretch: 2;
+                            preferred-width: 0px;
+                            Text {
+                                x: 0px;
+                                width: parent.width;
+                                height: parent.height;
+                                text: row.album;
+                                font-size: 13px;
+                                color: Theme.text-muted;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                        }
+                        Text {
+                            width: 60px;
+                            text: row.duration;
+                            font-size: 13px;
+                            color: Theme.text-muted;
+                            horizontal-alignment: right;
+                            vertical-alignment: center;
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 28px;
+                                height: 28px;
+                                Path {
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
+                                    width: 17px;
+                                    height: 17px;
+                                    viewbox-width: 24;
+                                    viewbox-height: 24;
+                                    commands: Icons.heart;
+                                    stroke: row.favorite ? Theme.accent-strong : Theme.text-faint;
+                                    stroke-width: 2px;
+                                    stroke-line-cap: LineCap.round;
+                                    stroke-line-join: LineJoin.round;
+                                    fill: row.favorite ? Theme.accent-strong : transparent;
+                                }
+                                TouchArea {
+                                    mouse-cursor: MouseCursor.pointer;
+                                    clicked => { PlayerState.toggle-favorite-row(i); }
+                                }
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            AddMenu {
+                                width: 28px;
+                                height: 28px;
+                                names: PlaylistState.names;
+                                chosen(p) => { PlaylistState.add-track-to(i, p); }
+                                Text {
+                                    text: "+";
+                                    font-size: 18px;
+                                    color: Theme.text-muted;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Text {
+                text: "Double-cliquez sur un morceau pour le lire.";
+                font-size: 11px;
+                color: Theme.text-faint;
+            }
+        }
+
+        // ---- Grille d'albums ----
+        if root.rows.length > 0 && LibraryState.view-mode == 1 : grid := ScrollView {
+            vertical-stretch: 1;
+            property <int> cols: Math.max(1, Math.floor(self.visible-width / 196px));
+            property <length> cell-w: self.visible-width / self.cols;
+            property <length> cell-h: self.cell-w + 66px;
+            content-width: self.visible-width;
+            content-height: Math.ceil(LibraryState.albums.length / self.cols) * self.cell-h + 16px;
+            for album[i] in LibraryState.albums : AlbumTile {
+                menu-kind: 2;
+                context: 7;
+                index: i;
+                x: Math.mod(i, grid.cols) * grid.cell-w;
+                y: Math.floor(i / grid.cols) * grid.cell-h;
+                width: grid.cell-w - 8px;
+                height: grid.cell-h - 8px;
+                cover: album.cover;
+                title: album.title;
+                subtitle: album.subtitle;
+                open => { LibraryState.open-album(i); }
+                play => { LibraryState.play-album(i); }
+            }
+        }
+    }
+
+    // ---- Fenêtre « Fichiers illisibles » ----
+    errors-popup := PopupWindow {
+        x: root.width - 36px - 560px;
+        y: 96px;
+        width: 560px;
+        height: Math.min(root.errors.length * 52 * 1px + 96px, 440px);
+        Rectangle {
+            background: Theme.surface-2;
+            border-radius: 18px;
+            border-width: 1px;
+            border-color: Theme.border;
+            drop-shadow-blur: 30px;
+            drop-shadow-color: #000000c0;
+            VerticalLayout {
+                padding: 18px;
+                spacing: 10px;
+                Text {
+                    text: "FICHIERS QUI N'ONT PAS PU ÊTRE LUS";
+                    font-size: 10px;
+                    font-weight: 600;
+                    color: Theme.text-faint;
+                }
+                ListView {
+                    vertical-stretch: 1;
+                    for e in root.errors : Rectangle {
+                        height: 52px;
+                        Text {
+                            width: parent.width - 8px;
+                            text: e;
+                            font-size: 12px;
+                            color: Theme.text-muted;
+                            wrap: word-wrap;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---- Fenêtre « Dossiers » ----
+    folders-popup := PopupWindow {
+        x: root.width - 36px - 400px;
+        y: 96px;
+        width: 400px;
+        height: Math.min(root.folders.length * 46px + 168px, 420px);
+        Rectangle {
+            background: Theme.surface-2;
+            border-radius: 18px;
+            border-width: 1px;
+            border-color: Theme.border;
+            drop-shadow-blur: 30px;
+            drop-shadow-color: #000000c0;
+            VerticalLayout {
+                padding: 18px;
+                spacing: 12px;
+                Text {
+                    text: "DOSSIERS SURVEILLÉS";
+                    font-size: 10px;
+                    font-weight: 600;
+                    color: Theme.text-faint;
+                }
+                if root.folders.length == 0 : Text {
+                    text: "Aucun dossier pour l'instant. Spodeeze lit votre musique là où elle se trouve et ne déplace jamais vos fichiers.";
+                    font-size: 12px;
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
+                    vertical-stretch: 1;
+                }
+                if root.folders.length > 0 : ListView {
+                    vertical-stretch: 1;
+                    for f[i] in root.folders : Rectangle {
+                        height: 42px;
+                        border-radius: 10px;
+                        background: Theme.surface-hover;
+                        HorizontalLayout {
+                            padding-left: 12px;
+                            padding-right: 6px;
+                            spacing: 6px;
+                            Text {
+                                horizontal-stretch: 1;
+                                text: f;
+                                font-size: 12px;
+                                color: Theme.text;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            Rectangle {
+                                width: 30px;
+                                Path {
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
+                                    width: 12px;
+                                    height: 12px;
+                                    viewbox-width: 24;
+                                    viewbox-height: 24;
+                                    commands: Icons.close;
+                                    stroke: Theme.text-muted;
+                                    stroke-width: 2.5px;
+                                    stroke-line-cap: LineCap.round;
+                                    fill: transparent;
+                                }
+                                TouchArea {
+                                    mouse-cursor: MouseCursor.pointer;
+                                    clicked => { root.remove-folder(i); }
+                                }
+                            }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    IconButton {
+                        primary: true;
+                        icon: Icons.folder-plus;
+                        label: "Ajouter";
+                        clicked => { root.add-folder(); }
+                    }
+                    IconButton {
+                        icon: Icons.refresh;
+                        label: "Actualiser";
+                        enabled: !root.scanning;
+                        clicked => { root.rescan(); }
+                    }
+                }
+            }
+        }
+    }
+}

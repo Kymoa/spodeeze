@@ -1,0 +1,49 @@
+[package]
+name = "spodeeze"
+version = "0.16.0"
+edition = "2021"
+description = "Spodeeze - lecteur musical desktop Windows en Rust"
+build = "build.rs"
+
+[dependencies]
+slint = { version = "1.16", features = ["unstable-winit-030", "raw-window-handle-06"] }
+# Base de données locale. `bundled` embarque SQLite : rien à installer sous Windows.
+rusqlite = { version = "0.40", features = ["bundled"] }
+# Lecture des métadonnées (tags + durée + pochette intégrée).
+lofty = "0.24"
+# Parcours récursif des dossiers.
+walkdir = "2"
+# Miniatures des pochettes (évite de garder des images 1000x1000 en mémoire).
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+# Lecture audio (cpal pour la sortie, Symphonia pour le décodage mp3/flac/ogg/wav/mp4).
+rodio = "0.23"
+# Analyse des fréquences (FFT) pour le visualiseur.
+rustfft = "6"
+# Langage de script des mods (pur Rust, isolé : ni fichiers ni réseau).
+rhai = "1"
+# Boîte de dialogue native de choix de dossier.
+rfd = "0.15"
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+souvlaki = "0.9.3"
+raw-window-handle = "0.6"
+
+[build-dependencies]
+slint-build = "1.16"
+
+# Icône et métadonnées de l'.exe (Windows uniquement).
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+
+# Compilation de développement allégée : beaucoup moins d'espace disque (les infos de débogage
+# complètes des dépendances prennent plusieurs Go).
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

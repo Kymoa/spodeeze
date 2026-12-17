@@ -1,0 +1,295 @@
+import { Theme } from "../theme.slint";
+import { PlayerState } from "../player_state.slint";
+import { IconButton } from "buttons.slint";
+import { Dropdown, ChipMenu } from "dropdown.slint";
+import { Icons } from "icons.slint";
+
+// Barre de lecture permanente (visible sur toutes les pages).
+export component PlayerBar inherits Rectangle {
+    background: @linear-gradient(180deg, Theme.surface-2 0%, Theme.surface 100%);
+
+    Rectangle {
+        height: 1px;
+        y: 0px;
+        background: Theme.border;
+    }
+
+    HorizontalLayout {
+        padding-left: 24px;
+        padding-right: 24px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 24px;
+
+        // --- Morceau en cours ---
+        HorizontalLayout {
+            width: 290px;
+            spacing: 14px;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 64px;
+                    height: 64px;
+                    border-radius: 12px;
+                    background: Theme.bg;
+                    drop-shadow-blur: 16px;
+                    drop-shadow-color: #00000080;
+                    drop-shadow-offset-y: 4px;
+                    Text {
+                        text: "♪";
+                        font-size: 24px;
+                        color: Theme.text-faint;
+                    }
+                    Image {
+                        source: PlayerState.now-cover;
+                        width: parent.width;
+                        height: parent.height;
+                        image-fit: ImageFit.cover;
+                    }
+                    TouchArea {
+                        enabled: PlayerState.has-track;
+                        mouse-cursor: MouseCursor.pointer;
+                        clicked => { PlayerState.player-open = true; }
+                    }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 3px;
+                Text {
+                    text: PlayerState.has-track ? PlayerState.now-title : "Aucun morceau en lecture";
+                    font-size: 15px;
+                    font-weight: 600;
+                    color: PlayerState.has-track ? Theme.text : Theme.text-muted;
+                    overflow: elide;
+                }
+                Text {
+                    text: PlayerState.message != "" ? PlayerState.message : PlayerState.now-artist;
+                    font-size: 12px;
+                    color: PlayerState.message != "" ? Theme.accent-strong : Theme.text-muted;
+                    overflow: elide;
+                }
+            }
+        }
+
+        // --- Transport + progression ---
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 8px;
+
+            HorizontalLayout {
+                alignment: center;
+                spacing: 16px;
+                IconButton {
+                    size: 38px;
+                    icon: Icons.prev;
+                    filled: true;
+                    tip: "Précédent";
+                    clicked => { PlayerState.previous(); }
+                }
+                IconButton {
+                    size: 48px;
+                    icon-size: 20px;
+                    primary: true;
+                    filled: true;
+                    icon: PlayerState.playing ? Icons.pause : Icons.play;
+                    clicked => { PlayerState.play-pause(); }
+                }
+                IconButton {
+                    size: 38px;
+                    icon: Icons.next;
+                    filled: true;
+                    tip: "Suivant";
+                    clicked => { PlayerState.next(); }
+                }
+                // Menus ajoutés par les mods activés (un seul bouton, choix dans un menu)
+                if PlayerState.mod-menus.length > 0 : HorizontalLayout {
+                    spacing: 6px;
+                    alignment: center;
+                    for menu[mi] in PlayerState.mod-menus : HorizontalLayout {
+                        if menu.options.length <= 7 : VerticalLayout {
+                            alignment: center;
+                            ChipMenu {
+                                label: menu.label;
+                                tip: menu.mod-name;
+                                options: menu.options;
+                                selected-index: menu.selected;
+                                selected(i) => { PlayerState.mod-menu-selected(mi, i); }
+                            }
+                        }
+                        if menu.options.length > 7 : VerticalLayout {
+                            alignment: center;
+                            Dropdown {
+                                label: menu.label;
+                                tip: menu.mod-name;
+                                show-value: true;
+                                options: menu.options;
+                                selected-index: menu.selected;
+                                selected(i) => { PlayerState.mod-menu-selected(mi, i); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 12px;
+                Text {
+                    width: 44px;
+                    text: PlayerState.position-text;
+                    font-size: 11px;
+                    color: Theme.text-muted;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
+                }
+                // Barre de progression : un clic déplace la lecture à cet endroit.
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: 20px;
+                    Rectangle {
+                        y: (parent.height - self.height) / 2;
+                        height: 5px;
+                        border-radius: 3px;
+                        background: Theme.border;
+                        Rectangle {
+                            x: 0px;
+                            height: parent.height;
+                            border-radius: 3px;
+                            background: Theme.accent-gradient;
+                            width: PlayerState.duration-secs > 0 ? parent.width * Math.min(1, PlayerState.position-secs / PlayerState.duration-secs) : 0px;
+                        }
+                        Rectangle {
+                            visible: bar-ta.has-hover && PlayerState.has-track;
+                            width: 13px;
+                            height: 13px;
+                            border-radius: 7px;
+                            background: white;
+                            y: (parent.height - self.height) / 2;
+                            x: (PlayerState.duration-secs > 0 ? parent.width * Math.min(1, PlayerState.position-secs / PlayerState.duration-secs) : 0px) - 6px;
+                        }
+                    }
+                    bar-ta := TouchArea {
+                        enabled: PlayerState.has-track;
+                        mouse-cursor: MouseCursor.pointer;
+                        clicked => {
+                            PlayerState.seek-requested(PlayerState.duration-secs * Math.max(0, Math.min(1, self.mouse-x / self.width)));
+                        }
+                    }
+                }
+                Text {
+                    width: 44px;
+                    text: PlayerState.duration-text;
+                    font-size: 11px;
+                    color: Theme.text-muted;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        // --- Aléatoire / répétition / mini / plein écran / volume ---
+        VerticalLayout {
+            width: 290px;
+            alignment: center;
+            spacing: 10px;
+
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: end;
+                IconButton {
+                    icon: Icons.shuffle;
+                    on: PlayerState.shuffle-on;
+                    tip: "Lecture aléatoire";
+                    tip-above: true;
+                    clicked => { PlayerState.toggle-shuffle(); }
+                }
+                IconButton {
+                    icon: Icons.repeat;
+                    on: PlayerState.repeat-label != "Répéter : non";
+                    badge: PlayerState.repeat-label == "Répéter : un" ? "1" : "";
+                    tip: PlayerState.repeat-label;
+                    tip-above: true;
+                    clicked => { PlayerState.cycle-repeat(); }
+                }
+                IconButton {
+                    icon: Icons.pip;
+                    tip: "Mini-lecteur";
+                    tip-above: true;
+                    clicked => { PlayerState.open-mini(); }
+                }
+                IconButton {
+                    icon: Icons.expand;
+                    enabled: PlayerState.has-track;
+                    tip: "Lecteur plein écran";
+                    tip-above: true;
+                    clicked => { PlayerState.player-open = true; }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 10px;
+                VerticalLayout {
+                    alignment: center;
+                    Path {
+                        width: 16px;
+                        height: 16px;
+                        viewbox-width: 24;
+                        viewbox-height: 24;
+                        commands: Icons.speaker;
+                        stroke: Theme.text-muted;
+                        stroke-width: 2px;
+                        stroke-line-cap: LineCap.round;
+                        stroke-line-join: LineJoin.round;
+                        fill: transparent;
+                    }
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: 20px;
+                    Rectangle {
+                        y: (parent.height - self.height) / 2;
+                        height: 5px;
+                        border-radius: 3px;
+                        background: Theme.border;
+                        Rectangle {
+                            x: 0px;
+                            height: parent.height;
+                            border-radius: 3px;
+                            background: Theme.accent-gradient;
+                            width: parent.width * Math.min(1, PlayerState.volume);
+                        }
+                        Rectangle {
+                            visible: vol-ta.has-hover || vol-ta.pressed;
+                            width: 13px;
+                            height: 13px;
+                            border-radius: 7px;
+                            background: white;
+                            y: (parent.height - self.height) / 2;
+                            x: parent.width * Math.min(1, PlayerState.volume) - 6px;
+                        }
+                    }
+                    vol-ta := TouchArea {
+                        mouse-cursor: MouseCursor.pointer;
+                        clicked => {
+                            PlayerState.volume = Math.max(0, Math.min(1, self.mouse-x / self.width));
+                            PlayerState.volume-changed(PlayerState.volume);
+                        }
+                        moved => {
+                            if (self.pressed) {
+                                PlayerState.volume = Math.max(0, Math.min(1, self.mouse-x / self.width));
+                                PlayerState.volume-changed(PlayerState.volume);
+                            }
+                        }
+                    }
+                }
+                Text {
+                    width: 36px;
+                    text: "\{Math.round(PlayerState.volume * 100)} %";
+                    font-size: 11px;
+                    color: Theme.text-muted;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}

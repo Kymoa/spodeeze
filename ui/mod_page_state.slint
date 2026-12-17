@@ -1,0 +1,33 @@
+import { ModPageField, ModPageButton } from "models.slint";
+
+// Page déclarée par un mod (entrée de menu) : rempli par Rust à partir du script du mod.
+export global ModPageState {
+    in-out property <bool> visible: false;
+    in-out property <string> title;
+    in-out property <string> hint;
+    in-out property <string> status;
+    // Premier champ texte (le lien), puis les autres champs texte, puis les champs image.
+    in-out property <bool> has-main: false;
+    in-out property <ModPageField> main;
+    in-out property <[ModPageField]> texts;
+    in-out property <[ModPageField]> images;
+    // Boutons : les secondaires à gauche, les principaux (mis en avant) à droite.
+    in-out property <[ModPageButton]> secondary;
+    in-out property <[ModPageButton]> primary;
+    // Dossier de destination : un des dossiers de la bibliothèque.
+    in-out property <bool> has-folder: false;
+    in-out property <string> folder-label;
+    in-out property <int> folder-index: -1;
+    in-out property <[string]> folder-options;
+    in-out property <string> folder-selected;
+    // Progression (0 à 1 ; négatif = durée inconnue).
+    in-out property <bool> progress-visible: false;
+    in-out property <float> progress: 0;
+    in-out property <string> progress-title;
+    in-out property <string> progress-detail;
+    callback choose-folder(int, string);
+    callback edited(int, string);
+    callback button-clicked(int);
+    callback pick-image(int);
+    callback clear-image(int);
+}

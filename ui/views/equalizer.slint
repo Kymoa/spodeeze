@@ -1,0 +1,165 @@
+import { Theme } from "../theme.slint";
+import { EqState } from "../eq_state.slint";
+import { IconButton } from "../components/buttons.slint";
+import { Dropdown } from "../components/dropdown.slint";
+import { Icons } from "../components/icons.slint";
+
+// Curseur vertical -12 dB .. +12 dB. Clic ou glissement ; la valeur affichée vient de Rust.
+component EqSlider inherits Rectangle {
+    in property <string> label;
+    in property <float> gain;
+    in property <bool> active;
+    callback changed(float);
+
+    VerticalLayout {
+        spacing: 10px;
+        Text {
+            text: (root.gain > 0 ? "+" : "") + "\{root.gain}";
+            font-size: 11px;
+            font-weight: 600;
+            color: root.gain == 0 ? Theme.text-muted : Theme.accent-strong;
+            horizontal-alignment: center;
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            // Position du centre de la poignée (même échelle que la souris)
+            property <length> thumb-center: self.height * (12 - root.gain) / 24;
+
+            // Repères à +6 dB et -6 dB
+            Rectangle { y: parent.height * 0.25; height: 1px; background: Theme.border; }
+            Rectangle { y: parent.height * 0.75; height: 1px; background: Theme.border; }
+            // Rail
+            Rectangle {
+                x: (parent.width - self.width) / 2;
+                width: 4px;
+                border-radius: 2px;
+                background: Theme.border;
+            }
+            // Remplissage entre 0 dB et la poignée
+            Rectangle {
+                x: (parent.width - self.width) / 2;
+                width: 4px;
+                border-radius: 2px;
+                background: root.active ? Theme.accent-gradient : Theme.text-faint;
+                y: Math.min(parent.height / 2, parent.thumb-center);
+                height: Math.abs(parent.thumb-center - parent.height / 2);
+            }
+            // Ligne du 0 dB
+            Rectangle {
+                x: (parent.width - 18px) / 2;
+                width: 18px;
+                y: parent.height / 2;
+                height: 1px;
+                background: Theme.text-faint;
+            }
+            // Poignée
+            Rectangle {
+                x: (parent.width - self.width) / 2;
+                width: 20px;
+                height: 20px;
+                border-radius: 10px;
+                background: white;
+                border-width: 3px;
+                border-color: root.active ? Theme.accent : Theme.text-faint;
+                y: parent.thumb-center - 10px;
+                drop-shadow-blur: 10px;
+                drop-shadow-color: root.active ? Theme.accent-glow : #00000080;
+            }
+            ta := TouchArea {
+                mouse-cursor: MouseCursor.pointer;
+                clicked => {
+                    root.changed(Math.round(Math.max(-12, Math.min(12, 12 - self.mouse-y / self.height * 24)) * 2) / 2);
+                }
+                moved => {
+                    if (self.pressed) {
+                        root.changed(Math.round(Math.max(-12, Math.min(12, 12 - self.mouse-y / self.height * 24)) * 2) / 2);
+                    }
+                }
+            }
+        }
+        Text {
+            text: root.label;
+            font-size: 12px;
+            color: Theme.text;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+export component EqualizerView inherits Rectangle {
+    VerticalLayout {
+        padding: 32px;
+        spacing: 16px;
+
+        HorizontalLayout {
+            spacing: 14px;
+            VerticalLayout {
+                alignment: center;
+                spacing: 4px;
+                Text {
+                    text: "Égaliseur";
+                    font-size: 30px;
+                    font-weight: 800;
+                    color: Theme.text;
+                }
+                Text {
+                    text: EqState.enabled ? "Les réglages modifient le signal audio en cours de lecture." : "Désactivé : le son n'est pas modifié.";
+                    font-size: 13px;
+                    color: Theme.text-muted;
+                }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            VerticalLayout {
+                alignment: center;
+                IconButton {
+                    size: 42px;
+                    icon: Icons.power;
+                    on: EqState.enabled;
+                    tip: EqState.enabled ? "Désactiver l'égaliseur" : "Activer l'égaliseur";
+                    clicked => { EqState.toggled(!EqState.enabled); }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                Dropdown {
+                    label: "Préréglage";
+                    icon: Icons.sliders;
+                    tip: "Préréglages";
+                    show-value: true;
+                    options: EqState.preset-names;
+                    selected-index <=> EqState.preset-index;
+                    selected(i) => { EqState.preset-selected(i); }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                IconButton {
+                    size: 42px;
+                    icon: Icons.refresh;
+                    tip: "Tout remettre à 0 dB";
+                    clicked => { EqState.reset(); }
+                }
+            }
+        }
+
+        Rectangle {
+            vertical-stretch: 1;
+            border-radius: 22px;
+            border-width: 1px;
+            border-color: Theme.border;
+            background: @linear-gradient(180deg, Theme.surface-2 0%, Theme.surface 100%);
+            opacity: EqState.enabled ? 1.0 : 0.6;
+            animate opacity { duration: 200ms; }
+            HorizontalLayout {
+                padding: 28px;
+                spacing: 8px;
+                for band[i] in EqState.bands : EqSlider {
+                    label: band.label;
+                    gain: band.gain;
+                    active: EqState.enabled;
+                    changed(g) => { EqState.band-changed(i, g); }
+                }
+            }
+        }
+    }
+}

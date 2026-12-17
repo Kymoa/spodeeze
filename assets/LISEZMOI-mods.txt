@@ -1,0 +1,101 @@
+MODS SPODEEZE
+=============
+
+Un mod est un fichier texte .rhai (langage Rhai, proche de JavaScript) placé dans ce dossier.
+Activez-le dans Spodeeze : Paramètres > Mods. Les mods fraîchement copiés sont DÉSACTIVÉS par défaut.
+
+SÉCURITÉ
+- Un mod simple (fichier .rhai) s'exécute dans un espace isolé : aucun accès à vos fichiers ni au réseau.
+- Il peut seulement demander des actions listées ci-dessous (notification, lecture, volume, couleur...).
+- Un appel trop long est interrompu ; un mod en erreur est mis de côté (l'erreur s'affiche dans Paramètres).
+- Un mod-dossier qui déclare « permissions: exec » peut LANCER les programmes présents dans son dossier
+  (ex. yt-dlp.exe) et leur passer des arguments. Il est signalé « [Lance des programmes] » dans Paramètres.
+  N'activez que des mods dont vous comprenez le contenu.
+
+PAQUETS .spmod (le plus simple)
+- Un paquet .spmod est un seul fichier (une archive ZIP) qui contient mod.rhai et, si besoin, les programmes
+  du mod (ex. yt-dlp.exe). Pour l'installer : déposez-le dans ce dossier, ou Paramètres > Mods > Installer un mod…
+  Spodeeze le décompresse tout seul dans un dossier du même nom et l'active : rien d'autre à faire.
+- Pour en fabriquer un : activez Paramètres > Mods > Mode développeur, puis « Exporter .spmod » sur un mod
+  de la liste, ou « Transformer un dossier en .spmod… » pour n'importe quel dossier contenant mod.rhai.
+  (En ligne de commande : tools\pack_mod.ps1 -Dossier <dossier du mod> -Sortie <nom>.spmod.)
+
+STRUCTURE
+- Mod simple : un fichier mods/nom.rhai.
+- Mod-dossier : un dossier mods/nom/ contenant mod.rhai, et éventuellement les programmes qu'il embarque
+  (ex. mods/nom/yt-dlp.exe). Le nom du dossier sert d'identifiant.
+- Un mod ne contient QUE des fonctions (le code placé hors fonction est ignoré).
+- En-tête facultatif (premières lignes) :
+    // name: Mon mod
+    // version: 1.0
+    // author: Moi
+    // description: Ce que fait le mod
+    // permissions: exec      (uniquement si le mod lance un programme embarqué)
+
+SAISIE (Paramètres > Mods)
+  add_input("Libellé", "fonction")   champ de texte + bouton OK dans Paramètres > Mods ;
+                                     appelle fn fonction(texte) avec le texte saisi (espaces retirés, 500 caractères max)
+                                     4 champs maximum par mod.
+
+PROGRAMMES EMBARQUÉS (mod-dossier avec « permissions: exec »)
+  run_bundled("yt-dlp.exe", ["--version"], "fin")
+                                     lance le programme (dans le dossier du mod, sans fenêtre, sans shell)
+                                     retourne true si lancé, false sinon. Le résultat arrive plus tard :
+                                     fn fin(code, sortie)  — code 0 = succès ; sortie = stdout (+ stderr)
+  mod_dir()                          chemin du dossier du mod (ex. pour y écrire les téléchargements)
+  run_bundled_live("yt-dlp.exe", [args], "ligne", "fin")
+                                     idem, mais chaque ligne affichée par le programme (sortie et erreurs)
+                                     est envoyée tout de suite à fn ligne(texte) ; fn fin(code, sortie) est
+                                     appelée à la fin (sortie est alors vide). Sert à suivre une progression.
+  Le nom doit être un fichier directement dans le dossier du mod : pas de "..", pas de chemin absolu.
+  Limites : 20 minutes par programme, 64 arguments, 6 000 caractères de sortie.
+
+PAGE DU MOD (entrée dans le menu de gauche)
+  add_page("Titre")                  crée la page (une seule page de mod dans le menu)
+  page_hint("texte")                 phrase d'explication sous le titre
+  page_field("id", "Libellé", "texte")    champ de texte (le premier est mis en avant, ex. un lien)
+  page_field("id", "Libellé", "image")    image à choisir (aperçu, boutons choisir / retirer)
+  page_field("id", "Libellé", "dossier")  choix parmi les dossiers de la bibliothèque (8 champs maximum)
+  page_button("Libellé", "fonction")            bouton ; fonction() ou fonction(v), v["id"] = valeur du champ
+  page_button("Libellé", "fonction", "principal")  bouton mis en avant (sous le formulaire)
+  page_value("id")                   lit la valeur d'un champ
+  set_field("id", "valeur")          remplit un champ (pas le champ « dossier », réservé à l'utilisateur)
+  set_status("texte")                message affiché dans un bandeau
+  pick_image("id")                   ouvre le choix d'une image pour ce champ
+  set_progress(0.45, "Titre", "Détail")   progression (0 à 1 ; -1 si inconnue), affichée en disque vinyle
+  hide_progress()                    masque la progression
+  ajouter_musique(chemin, titre, artiste, album, jaquette)
+                                     écrit les tags, renomme « Artiste - Titre » et ajoute à la bibliothèque.
+                                     Le fichier doit être dans le dossier du mod ou dans le dossier choisi.
+
+ÉVÉNEMENTS (définissez les fonctions voulues)
+  fn on_start()                      au démarrage, ou à l'activation du mod
+  fn on_track_start(track)           un morceau démarre
+  fn on_track_end(track)             un morceau se termine naturellement
+  fn on_pause(track)                 mise en pause
+  fn on_resume(track)                reprise
+  fn on_favorite(track, favori)      favori ajouté (true) ou retiré (false)
+  fn on_tick(position, duree)        une fois par seconde pendant la lecture (secondes, décimaux)
+
+  `track` contient : title, artist, album, genre, year, duration (secondes), path, favorite.
+  Exemple : track.title + " - " + track.artist
+
+ACTIONS DISPONIBLES
+  toast("texte")                     notification
+  log("texte")                       journal du mod (print("...") aussi)
+  play_pause()   next_track()   previous_track()   toggle_favorite()
+  seek(secondes)                     se déplacer dans le morceau
+  set_volume(0.0 à 5.0)  (au-delà de 1.0 = amplification : 2.0 = x2 ; le son peut saturer)              volume
+  set_accent(r, g, b)                couleur d'accent (0 à 255)
+  set_accent_hex("#f97316")          couleur d'accent
+  add_player_menu("Libellé", ["Option1","Option2"], "fonction")
+                                      menu dans la barre du lecteur ; appelle fonction(index)
+                                      où index commence à 0
+  add_button("Libellé", "fonction")  bouton dans Paramètres > Mods (appelle fn fonction())
+  store_set("clé", valeur)           mémoire du mod, conservée entre les lancements
+  store_get("clé")                   lit la mémoire ("" si absente)
+
+LIMITES
+- Les nombres : seek(30) et seek(30.0) fonctionnent tous deux.
+- Maximum 12 boutons par mod, 200 000 opérations par appel, fichier de 200 Ko.
+- Un mod qui demande next_track() depuis on_track_start peut s'enchaîner : Spodeeze coupe les boucles.

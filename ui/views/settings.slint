@@ -1,0 +1,833 @@
+import { Theme } from "../theme.slint";
+import { SettingsState } from "../settings_state.slint";
+import { ColorPicker } from "../components/color_picker.slint";
+import { Card, IconButton, SearchField } from "../components/buttons.slint";
+import { Icons } from "../components/icons.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export component SettingsView inherits Rectangle {
+    property <bool> picker-open: false;
+    property <bool> confirm-clear: false;
+    property <int> tab: 0;
+
+    ScrollView {
+        VerticalLayout {
+            padding: 32px;
+            spacing: 18px;
+            alignment: start;
+
+            Text {
+                text: "Paramètres";
+                font-size: 30px;
+                font-weight: 800;
+                color: Theme.text;
+            }
+            Text {
+                text: SettingsState.message;
+                font-size: 12px;
+                color: Theme.accent-strong;
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                IconButton {
+                    icon: Icons.eye;
+                    on: root.tab == 0;
+                    label: "Apparence";
+                    clicked => { root.tab = 0; }
+                }
+                IconButton {
+                    icon: Icons.expand;
+                    on: root.tab == 1;
+                    label: "Lecteur";
+                    clicked => { root.tab = 1; }
+                }
+                IconButton {
+                    icon: Icons.sliders;
+                    on: root.tab == 2;
+                    label: "Mods";
+                    clicked => { root.tab = 2; }
+                }
+                IconButton {
+                    icon: Icons.folder;
+                    on: root.tab == 3;
+                    label: "Données";
+                    clicked => { root.tab = 3; }
+                }
+                IconButton {
+                    icon: Icons.note;
+                    on: root.tab == 4;
+                    label: "À propos";
+                    clicked => { root.tab = 4; }
+                }
+            }
+
+            if root.tab == 0 : VerticalLayout {
+                spacing: 18px;
+    // ---- Apparence ----
+                Card {
+                    HorizontalLayout {
+                        spacing: 10px;
+                        VerticalLayout {
+                            alignment: center;
+                            Path {
+                                width: 18px;
+                                height: 18px;
+                                viewbox-width: 24;
+                                viewbox-height: 24;
+                                commands: Icons.eye;
+                                stroke: Theme.accent-strong;
+                                stroke-width: 2px;
+                                stroke-line-cap: LineCap.round;
+                                stroke-line-join: LineJoin.round;
+                                fill: transparent;
+                            }
+                        }
+                        Text {
+                            text: "Apparence";
+                            font-size: 16px;
+                            font-weight: 700;
+                            color: Theme.text;
+                        }
+                    }
+                    Text {
+                        text: "Couleur d'accent : " + (Theme.palette-index >= 0 ? Theme.palettes[Theme.palette-index].name
+                            : (Theme.custom-active ? "Personnalisée " + Theme.accent-hex : "choisie par un mod"));
+                        font-size: 13px;
+                        color: Theme.text-muted;
+                    }
+                    HorizontalLayout {
+                        spacing: 18px;
+                        alignment: start;
+                        for palette[i] in Theme.palettes : VerticalLayout {
+                            spacing: 6px;
+                            Rectangle {
+                                width: 56px;
+                                height: 56px;
+                                border-radius: 28px;
+                                border-width: 3px;
+                                border-color: i == Theme.palette-index ? Theme.text : transparent;
+                                Rectangle {
+                                    width: 44px;
+                                    height: 44px;
+                                    x: 6px;
+                                    y: 6px;
+                                    border-radius: 22px;
+                                    background: palette.accent;
+                                    drop-shadow-blur: 12px;
+                                    drop-shadow-color: palette.accent.with-alpha(0.5);
+                                }
+                                TouchArea {
+                                    mouse-cursor: MouseCursor.pointer;
+                                    clicked => { Theme.select-palette(i); }
+                                }
+                            }
+                            Text {
+                                text: palette.name;
+                                font-size: 11px;
+                                color: Theme.text-muted;
+                                horizontal-alignment: center;
+                            }
+                        }
+                        VerticalLayout {
+                            spacing: 6px;
+                            Rectangle {
+                                width: 56px;
+                                height: 56px;
+                                border-radius: 28px;
+                                border-width: 3px;
+                                border-color: Theme.custom-active ? Theme.text : transparent;
+                                Rectangle {
+                                    width: 44px;
+                                    height: 44px;
+                                    x: 6px;
+                                    y: 6px;
+                                    border-radius: 22px;
+                                    background: @conic-gradient(#ff0000 0deg, #ffff00 60deg, #00ff00 120deg, #00ffff 180deg, #0000ff 240deg, #ff00ff 300deg, #ff0000 360deg);
+                                }
+                                TouchArea {
+                                    mouse-cursor: MouseCursor.pointer;
+                                    clicked => {
+                                        root.picker-open = !root.picker-open;
+                                        if (root.picker-open && !Theme.custom-active) {
+                                            Theme.preview-custom(Theme.custom-color);
+                                            Theme.commit-custom();
+                                        }
+                                    }
+                                }
+                            }
+                            Text {
+                                text: "Au choix";
+                                font-size: 11px;
+                                color: Theme.text-muted;
+                                horizontal-alignment: center;
+                            }
+                        }
+                    }
+                    if root.picker-open : ColorPicker { }
+                    Text {
+                        text: "Fond";
+                        font-size: 13px;
+                        color: Theme.text-muted;
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        IconButton {
+                            icon: Icons.circle;
+                            label: "Standard";
+                            on: Theme.bg-mode == 0;
+                            clicked => {
+                                Theme.bg-mode = 0;
+                                Theme.bg-mode-selected(0);
+                            }
+                        }
+                        IconButton {
+                            icon: Icons.circle;
+                            filled: true;
+                            label: "Profond";
+                            on: Theme.bg-mode == 1;
+                            clicked => {
+                                Theme.bg-mode = 1;
+                                Theme.bg-mode-selected(1);
+                            }
+                        }
+                    }
+                }
+
+            
+            }
+
+            if root.tab == 1 : VerticalLayout {
+                spacing: 18px;
+    // ---- Lecture ----
+                Card {
+                    HorizontalLayout {
+                        spacing: 10px;
+                        VerticalLayout {
+                            alignment: center;
+                            Path {
+                                width: 18px;
+                                height: 18px;
+                                viewbox-width: 24;
+                                viewbox-height: 24;
+                                commands: Icons.bolt;
+                                stroke: Theme.accent-strong;
+                                stroke-width: 2px;
+                                stroke-line-cap: LineCap.round;
+                                stroke-line-join: LineJoin.round;
+                                fill: transparent;
+                            }
+                        }
+                        Text {
+                            text: "Lecture";
+                            font-size: 16px;
+                            font-weight: 700;
+                            color: Theme.text;
+                        }
+                    }
+                    Text {
+                        text: "Fondu entre les morceaux (le son monte au début et descend à la fin)";
+                        font-size: 13px;
+                        color: Theme.text-muted;
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        for label[i] in ["Non", "2 s", "4 s", "6 s"] : Rectangle {
+                            width: 64px;
+                            height: 36px;
+                            border-radius: 18px;
+                            border-width: 1px;
+                            border-color: i == SettingsState.fade-index ? Theme.accent : Theme.border;
+                            background: i == SettingsState.fade-index ? Theme.accent.with-alpha(0.2) : (ta-fade.has-hover ? Theme.surface-hover : transparent);
+                            Text { text: label; font-size: 13px; font-weight: 600; color: i == SettingsState.fade-index ? Theme.accent-strong : Theme.text; horizontal-alignment: center; vertical-alignment: center; }
+                            ta-fade := TouchArea { mouse-cursor: MouseCursor.pointer; clicked => { SettingsState.fade-selected(i); } }
+                        }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        IconButton {
+                            icon: Icons.sliders;
+                            on: SettingsState.normalize;
+                            label: SettingsState.normalize ? "Égaliser le volume des morceaux : oui" : "Égaliser le volume des morceaux : non";
+                            clicked => {
+                                SettingsState.normalize = !SettingsState.normalize;
+                                SettingsState.normalize-toggled(SettingsState.normalize);
+                            }
+                        }
+                    }
+                    Text {
+                        text: "Évite les écarts de volume d'un morceau à l'autre. Le niveau est mesuré en arrière-plan à la première lecture, puis mémorisé.";
+                        font-size: 12px;
+                        color: Theme.text-faint;
+                        wrap: word-wrap;
+                    }
+                }
+
+    // ---- Raccourcis ----
+                Card {
+                    HorizontalLayout {
+                        spacing: 10px;
+                        VerticalLayout {
+                            alignment: center;
+                            Path {
+                                width: 18px;
+                                height: 18px;
+                                viewbox-width: 24;
+                                viewbox-height: 24;
+                                commands: Icons.expand;
+                                stroke: Theme.accent-strong;
+                                stroke-width: 2px;
+                                stroke-line-cap: LineCap.round;
+                                stroke-line-join: LineJoin.round;
+                                fill: transparent;
+                            }
+                        }
+                        Text {
+                            text: "Lecteur plein écran";
+                            font-size: 16px;
+                            font-weight: 700;
+                            color: Theme.text;
+                        }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        IconButton {
+                            icon: Icons.eye;
+                            on: SettingsState.minimal;
+                            label: SettingsState.minimal ? "Mode épuré (style TV) : oui" : "Mode épuré (style TV) : non";
+                            clicked => {
+                                SettingsState.minimal = !SettingsState.minimal;
+                                SettingsState.minimal-toggled(SettingsState.minimal);
+                            }
+                        }
+                    }
+                    Text {
+                        text: "Le mode épuré ne garde que la pochette, le titre, l'artiste, la barre de progression et les boutons précédent / lecture / suivant, comme l'affichage d'une musique sur une télévision. Le panneau Paroles / À suivre est alors masqué.";
+                        font-size: 12px;
+                        color: Theme.text-faint;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        IconButton {
+                            icon: Icons.lyrics;
+                            on: SettingsState.side-panel;
+                            label: SettingsState.side-panel ? "Panneau Paroles / À suivre : oui" : "Panneau Paroles / À suivre : non";
+                            clicked => {
+                                SettingsState.side-panel = !SettingsState.side-panel;
+                                SettingsState.side-panel-toggled(SettingsState.side-panel);
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        IconButton {
+                            icon: Icons.image;
+                            on: SettingsState.backdrop;
+                            label: SettingsState.backdrop ? "Pochette en arrière-plan : oui" : "Pochette en arrière-plan : non";
+                            clicked => {
+                                SettingsState.backdrop = !SettingsState.backdrop;
+                                SettingsState.backdrop-toggled(SettingsState.backdrop);
+                            }
+                        }
+                    }
+                    Text {
+                        text: "Ouvrez-le en cliquant sur la pochette du lecteur ou sur le bouton d'agrandissement.\nDans le lecteur plein écran : Espace lecture / pause, ←  → ±5 s, ↑  ↓ volume, F11 plein écran Windows, Échap pour fermer.\nPartout : Espace lecture / pause, Ctrl + ←  → précédent / suivant, Maj + ←  → ±5 s, Ctrl + ↑  ↓ volume, F1 à F9 pour changer de page, Ctrl + K pour la recherche globale.";
+                        font-size: 13px;
+                        color: Theme.text-muted;
+                        wrap: word-wrap;
+                    }
+                }
+
+            
+            }
+
+            if root.tab == 2 : VerticalLayout {
+                spacing: 18px;
+    // ---- Mods ----
+                Card {
+                    HorizontalLayout {
+                        spacing: 10px;
+                        VerticalLayout {
+                            alignment: center;
+                            Path {
+                                width: 18px;
+                                height: 18px;
+                                viewbox-width: 24;
+                                viewbox-height: 24;
+                                commands: Icons.sliders;
+                                stroke: Theme.accent-strong;
+                                stroke-width: 2px;
+                                stroke-line-cap: LineCap.round;
+                                stroke-line-join: LineJoin.round;
+                                fill: transparent;
+                            }
+                        }
+                        Text {
+                            text: "Mods";
+                            font-size: 16px;
+                            font-weight: 700;
+                            color: Theme.text;
+                        }
+                    }
+                    Text {
+                        text: "Les mods sont de petits scripts (.rhai) qui ajoutent des fonctions à Spodeeze : boost du volume, téléchargement de musique… Pour en ajouter un : déposez son fichier .spmod dans le dossier des mods (ou « Installer un mod… »), il s'installe et s'active tout seul. Un mod simple s'exécute dans un espace isolé ; un mod qui lance un programme est signalé : n'installez que ceux de confiance.";
+                        font-size: 13px;
+                        color: Theme.text-muted;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        IconButton {
+                            icon: Icons.folder;
+                            label: "Dossier des mods";
+                            clicked => { SettingsState.mods-open-folder(); }
+                        }
+                        IconButton {
+                            icon: Icons.refresh;
+                            label: "Recharger";
+                            clicked => { SettingsState.mods-reload(); }
+                        }
+                        IconButton {
+                            icon: Icons.plus;
+                            label: "Installer un mod…";
+                            clicked => { SettingsState.mods-install(); }
+                        }
+                    }
+                    if SettingsState.mods.length == 0 : Text {
+                        text: "Aucun mod installé.";
+                        font-size: 13px;
+                        color: Theme.text-faint;
+                    }
+                    for m[i] in SettingsState.mods : Rectangle {
+                        height: m.error == "" ? 72px : 94px;
+                        border-radius: 16px;
+                        background: m.enabled ? Theme.accent-soft : Theme.surface-hover;
+                        border-width: 1px;
+                        border-color: m.enabled ? Theme.accent-glow : Theme.border;
+                        animate background, border-color { duration: 150ms; }
+                        HorizontalLayout {
+                            padding-left: 16px;
+                            padding-right: 16px;
+                            padding-top: 10px;
+                            padding-bottom: 10px;
+                            spacing: 14px;
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: 3px;
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Text {
+                                        text: m.name;
+                                        horizontal-stretch: 0;
+                                        font-size: 15px;
+                                        font-weight: 700;
+                                        color: Theme.text;
+                                        overflow: elide;
+                                    }
+                                    if m.version != "" : Text {
+                                        text: "v" + m.version;
+                                        font-size: 11px;
+                                        color: Theme.text-faint;
+                                        vertical-alignment: center;
+                                    }
+                                    Rectangle { horizontal-stretch: 1; }
+                                }
+                                Text {
+                                    text: m.description;
+                                    font-size: 12px;
+                                    color: Theme.text-muted;
+                                    overflow: elide;
+                                }
+                                if m.error != "" : Text {
+                                    text: m.error;
+                                    font-size: 11px;
+                                    color: #ff7a7a;
+                                    overflow: elide;
+                                }
+                            }
+                            if SettingsState.dev-mode : VerticalLayout {
+                                alignment: center;
+                                IconButton {
+                                    icon: Icons.file;
+                                    label: "Exporter .spmod";
+                                    tip: "Transformer ce mod en un seul fichier .spmod";
+                                    clicked => { SettingsState.dev-export(i); }
+                                }
+                            }
+                            // Interrupteur activé / désactivé
+                            VerticalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    width: 46px;
+                                    height: 26px;
+                                    border-radius: 13px;
+                                    background: m.enabled ? Theme.accent : #ffffff22;
+                                    animate background { duration: 150ms; }
+                                    Rectangle {
+                                        width: 20px;
+                                        height: 20px;
+                                        y: 3px;
+                                        x: m.enabled ? parent.width - self.width - 3px : 3px;
+                                        border-radius: 10px;
+                                        background: white;
+                                        animate x { duration: 150ms; easing: ease-out; }
+                                    }
+                                    TouchArea {
+                                        mouse-cursor: MouseCursor.pointer;
+                                        clicked => { SettingsState.mod-toggled(i); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if SettingsState.mod-buttons.length > 0 : Text {
+                        text: "ACTIONS DES MODS";
+                        font-size: 10px;
+                        font-weight: 600;
+                        color: Theme.text-faint;
+                    }
+                    for b[i] in SettingsState.mod-buttons : HorizontalLayout {
+                        alignment: start;
+                        IconButton {
+                            icon: Icons.play;
+                            filled: true;
+                            label: b.mod-name + " : " + b.label;
+                            clicked => { SettingsState.mod-button-clicked(i); }
+                        }
+                    }
+                    if SettingsState.mod-inputs.length > 0 : Text {
+                        text: "SAISIES DES MODS";
+                        font-size: 10px;
+                        font-weight: 600;
+                        color: Theme.text-faint;
+                    }
+                    for inp[i] in SettingsState.mod-inputs : HorizontalLayout {
+                        spacing: 8px;
+                        field := SearchField {
+                            horizontal-stretch: 1;
+                            placeholder: inp.mod-name + " : " + inp.label;
+                        }
+                        IconButton {
+                            icon: Icons.play;
+                            filled: true;
+                            label: "OK";
+                            clicked => { SettingsState.mod-input-submitted(i, field.text); }
+                        }
+                    }
+                }
+
+            
+                // ---- Mode développeur ----
+                Card {
+                    HorizontalLayout {
+                        spacing: 10px;
+                        VerticalLayout {
+                            alignment: center;
+                            Path {
+                                width: 18px;
+                                height: 18px;
+                                viewbox-width: 24;
+                                viewbox-height: 24;
+                                commands: "M8 7 L3 12 L8 17 M16 7 L21 12 L16 17 M14 4 L10 20";
+                                stroke: Theme.accent-strong;
+                                stroke-width: 2px;
+                                stroke-line-cap: LineCap.round;
+                                stroke-line-join: LineJoin.round;
+                                fill: transparent;
+                            }
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: "Mode développeur";
+                            font-size: 16px;
+                            font-weight: 700;
+                            color: Theme.text;
+                            vertical-alignment: center;
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 46px;
+                                height: 26px;
+                                border-radius: 13px;
+                                background: SettingsState.dev-mode ? Theme.accent : #ffffff22;
+                                animate background { duration: 150ms; }
+                                Rectangle {
+                                    width: 20px;
+                                    height: 20px;
+                                    y: 3px;
+                                    x: SettingsState.dev-mode ? parent.width - self.width - 3px : 3px;
+                                    border-radius: 10px;
+                                    background: white;
+                                    animate x { duration: 150ms; easing: ease-out; }
+                                }
+                                TouchArea {
+                                    mouse-cursor: MouseCursor.pointer;
+                                    clicked => {
+                                        SettingsState.dev-mode = !SettingsState.dev-mode;
+                                        SettingsState.dev-mode-toggled(SettingsState.dev-mode);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Text {
+                        text: "Pour créer vos propres mods. Un mod est un dossier avec un script mod.rhai (et, si besoin, ses programmes) : l'exporter en paquet .spmod en fait un seul fichier, installable par n'importe qui en le déposant dans le dossier des mods.";
+                        font-size: 13px;
+                        color: Theme.text-muted;
+                        wrap: word-wrap;
+                    }
+                    if SettingsState.dev-mode : HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+                        IconButton {
+                            icon: Icons.plus;
+                            label: "Nouveau mod (modèle)";
+                            clicked => { SettingsState.dev-new-mod(); }
+                        }
+                        IconButton {
+                            icon: Icons.file;
+                            label: "Transformer un dossier en .spmod…";
+                            clicked => { SettingsState.dev-pack-folder(); }
+                        }
+                        IconButton {
+                            icon: Icons.eye;
+                            label: "Documentation";
+                            clicked => { SettingsState.dev-open-doc(); }
+                        }
+                    }
+                    if SettingsState.dev-mode : Text {
+                        text: "Astuce : le bouton « Exporter .spmod » apparaît aussi sur chaque mod de la liste ci-dessus.";
+                        font-size: 12px;
+                        color: Theme.text-faint;
+                        wrap: word-wrap;
+                    }
+                }
+
+            }
+
+            if root.tab == 3 : VerticalLayout {
+                spacing: 18px;
+    // ---- Données ----
+                Card {
+                    HorizontalLayout {
+                        spacing: 10px;
+                        VerticalLayout {
+                            alignment: center;
+                            Path {
+                                width: 18px;
+                                height: 18px;
+                                viewbox-width: 24;
+                                viewbox-height: 24;
+                                commands: Icons.folder;
+                                stroke: Theme.accent-strong;
+                                stroke-width: 2px;
+                                stroke-line-cap: LineCap.round;
+                                stroke-line-join: LineJoin.round;
+                                fill: transparent;
+                            }
+                        }
+                        Text {
+                            text: "Données";
+                            font-size: 16px;
+                            font-weight: 700;
+                            color: Theme.text;
+                        }
+                    }
+                    Text {
+                        text: "La bibliothèque, les playlists, les statistiques, les réglages et les miniatures de pochettes sont stockés ici. Vos fichiers musicaux restent dans leurs dossiers d'origine : Spodeeze ne les déplace ni ne les supprime jamais.";
+                        font-size: 13px;
+                        color: Theme.text-muted;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: SettingsState.data-dir;
+                        font-size: 12px;
+                        color: Theme.text;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 10px;
+                        IconButton {
+                            icon: Icons.folder;
+                            label: "Ouvrir le dossier";
+                            clicked => { SettingsState.open-data-dir(); }
+                        }
+                        IconButton {
+                            icon: Icons.arrow-down;
+                            label: "Sauvegarder mes données";
+                            tip: "Playlists, favoris, statistiques et réglages dans un seul fichier";
+                            clicked => { SettingsState.backup-export(); }
+                        }
+                        IconButton {
+                            icon: Icons.arrow-up;
+                            label: "Restaurer une sauvegarde";
+                            tip: "Remplace vos données au prochain démarrage (l'ancienne base est conservée)";
+                            clicked => { SettingsState.backup-import(); }
+                        }
+                    }
+                }
+
+            
+    // ---- Pochettes ----
+                Card {
+                    HorizontalLayout {
+                        spacing: 10px;
+                        VerticalLayout {
+                            alignment: center;
+                            Path {
+                                width: 18px;
+                                height: 18px;
+                                viewbox-width: 24;
+                                viewbox-height: 24;
+                                commands: Icons.image;
+                                stroke: Theme.accent-strong;
+                                stroke-width: 2px;
+                                stroke-line-cap: LineCap.round;
+                                stroke-line-join: LineJoin.round;
+                                fill: transparent;
+                            }
+                        }
+                        Text {
+                            text: "Pochettes";
+                            font-size: 16px;
+                            font-weight: 700;
+                            color: Theme.text;
+                        }
+                    }
+                    Text {
+                        text: "Régénère les pochettes en haute définition pour toute la bibliothèque (utile après une mise à jour de Spodeeze). L'opération relit vos fichiers sans les modifier.";
+                        font-size: 13px;
+                        color: Theme.text-muted;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        IconButton {
+                            icon: Icons.refresh;
+                            label: "Reconstruire les pochettes";
+                            clicked => { SettingsState.rebuild-covers(); }
+                        }
+                    }
+                }
+
+            
+    // ---- Historique ----
+                Card {
+                    HorizontalLayout {
+                        spacing: 10px;
+                        VerticalLayout {
+                            alignment: center;
+                            Path {
+                                width: 18px;
+                                height: 18px;
+                                viewbox-width: 24;
+                                viewbox-height: 24;
+                                commands: Icons.clock;
+                                stroke: Theme.accent-strong;
+                                stroke-width: 2px;
+                                stroke-line-cap: LineCap.round;
+                                stroke-line-join: LineJoin.round;
+                                fill: transparent;
+                            }
+                        }
+                        Text {
+                            text: "Historique d'écoute";
+                            font-size: 16px;
+                            font-weight: 700;
+                            color: Theme.text;
+                        }
+                    }
+                    Text {
+                        text: "Efface le nombre d'écoutes, les classements et l'historique. Cette action est définitive ; votre musique et vos playlists ne sont pas touchées.";
+                        font-size: 13px;
+                        color: Theme.text-muted;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        IconButton {
+                            icon: root.confirm-clear ? Icons.check : Icons.trash;
+                            on: root.confirm-clear;
+                            label: root.confirm-clear ? "Confirmer" : "Effacer";
+                            clicked => {
+                                if (root.confirm-clear) {
+                                    root.confirm-clear = false;
+                                    SettingsState.clear-history();
+                                } else {
+                                    root.confirm-clear = true;
+                                }
+                            }
+                        }
+                    }
+                }
+
+            
+            }
+
+            if root.tab == 4 : VerticalLayout {
+                spacing: 18px;
+    // ---- À propos ----
+                Card {
+                    HorizontalLayout {
+                        spacing: 10px;
+                        VerticalLayout {
+                            alignment: center;
+                            Path {
+                                width: 18px;
+                                height: 18px;
+                                viewbox-width: 24;
+                                viewbox-height: 24;
+                                commands: Icons.note;
+                                stroke: Theme.accent-strong;
+                                stroke-width: 2px;
+                                stroke-line-cap: LineCap.round;
+                                stroke-line-join: LineJoin.round;
+                                fill: transparent;
+                            }
+                        }
+                        Text {
+                            text: "À propos";
+                            font-size: 16px;
+                            font-weight: 700;
+                            color: Theme.text;
+                        }
+                    }
+                    Text {
+                        text: "Spodeeze " + SettingsState.version;
+                        font-size: 13px;
+                        color: Theme.text;
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        IconButton {
+                            icon: Icons.refresh;
+                            label: SettingsState.update-busy ? "Mise à jour en cours…" : "Mettre à jour";
+                            clicked => { SettingsState.update-app(); }
+                        }
+                    }
+                    if SettingsState.update-status != "" : Text {
+                        text: SettingsState.update-status;
+                        font-size: 12px;
+                        color: Theme.accent-strong;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: "Lecteur musical local : aucun compte, aucune donnée envoyée en ligne. L'application ne contacte GitHub que si vous cliquez sur « Mettre à jour ». Développé en Rust avec Slint, rodio, SQLite, lofty et RustFFT.";
+                        font-size: 13px;
+                        color: Theme.text-muted;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+        }
+    }
+}

@@ -1,0 +1,88 @@
+// Structures partagées entre les vues et les globals.
+export struct TrackRow {
+    title: string,
+    artist: string,
+    album: string,
+    duration: string,
+    cover: image,
+    favorite: bool,
+}
+
+export struct PlaylistRow {
+    name: string,
+    count: int,
+}
+
+export struct LyricLine {
+    text: string,
+    current: bool,
+    // Distance à la ligne en cours (0 = en cours), pour l'atténuation.
+    distance: int,
+}
+
+export struct EqBandRow {
+    label: string,
+    gain: float,
+}
+
+export struct StatRow {
+    label: string,
+    sublabel: string,
+    value: string,
+}
+
+// Vignette : album, morceau mis en avant (Accueil, grille d'albums).
+// Mod (script) installé, pour Paramètres > Mods.
+export struct ModRow {
+    name: string,
+    version: string,
+    author: string,
+    description: string,
+    enabled: bool,
+    error: string,
+}
+
+// Bouton d'action déclaré par un mod.
+export struct ModButton {
+    mod-name: string,
+    label: string,
+}
+
+// Champ de saisie déclaré par un mod (ex. une URL à télécharger).
+export struct ModInput {
+    mod-name: string,
+    label: string,
+}
+
+// Champ du formulaire de la page d'un mod (texte, ou image choisie avec un bouton).
+export struct ModPageField {
+    // Position du champ dans le formulaire du mod (renvoyée dans les rappels).
+    index: int,
+    label: string,
+    value: string,
+    // Aperçu pour un champ image (chargé depuis le fichier choisi).
+    preview: image,
+    has-preview: bool,
+}
+
+export struct ModPageButton {
+    index: int,
+    label: string,
+}
+
+// Menu déclaré par un mod (ex. choix d'un multiplicateur de volume).
+export struct ModMenu {
+    mod-name: string,
+    label: string,
+    options: [string],
+    // Option actuellement choisie (conservée par Rust entre deux rafraîchissements).
+    selected: int,
+}
+
+export struct Tile {
+    title: string,
+    subtitle: string,
+    cover: image,
+    // Pour les vignettes de morceaux : le morceau est-il en favori ? (menu clic droit)
+    favorite: bool,
+}
