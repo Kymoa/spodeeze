@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
 
-const RELEASES: &str = "https://github.com/wofime/spodeeze/releases";
+const RELEASES: &str = "https://github.com/Kymoa/spodeeze/releases";
 
 /// Programme à relancer à la fermeture, une fois la mise à jour installée.
 static RESTART: OnceLock<PathBuf> = OnceLock::new();

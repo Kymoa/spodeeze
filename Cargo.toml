@@ -1,6 +1,6 @@
 [package]
 name = "spodeeze"
-version = "0.16.0"
+version = "0.16.1"
 edition = "2021"
 description = "Spodeeze - lecteur musical desktop Windows en Rust"
 build = "build.rs"
