@@ -252,8 +252,11 @@ fn start_process(sh: &mut Shared, exe: &str, args: Vec<String>, done_fn: String,
         return false;
     };
     let Some(tx) = sh.proc_tx.clone() else { return false };
-    process::spawn(path, sh.root.clone(), args, sh.mod_id.clone(), done_fn, line_fn, tx);
-    true
+    let started = process::spawn(path, sh.root.clone(), args, sh.mod_id.clone(), done_fn, line_fn, tx);
+    if !started {
+        sh.log_line("Lancement refusé : un programme de ce mod est déjà en cours.");
+    }
+    started
 }
 
 fn build_engine(shared: &Rc<RefCell<Shared>>) -> Engine {

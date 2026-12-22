@@ -28,6 +28,25 @@ pub enum ProcMsg {
 /// Programmes en cours, pour les arrêter à la fermeture de l'application.
 static RUNNING: std::sync::Mutex<Vec<u32>> = std::sync::Mutex::new(Vec::new());
 
+/// Mods qui ont un programme « en direct » (ex. un téléchargement) en cours.
+static BUSY: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// Réserve le mod. `false` s'il a déjà un programme en direct.
+fn reserve(mod_id: &str) -> bool {
+    let Ok(mut busy) = BUSY.lock() else { return true };
+    let free = !busy.iter().any(|m| m == mod_id);
+    if free {
+        busy.push(mod_id.to_string());
+    }
+    free
+}
+
+fn release(mod_id: &str) {
+    if let Ok(mut busy) = BUSY.lock() {
+        busy.retain(|m| m != mod_id);
+    }
+}
+
 fn track(pid: u32, on: bool) {
     if let Ok(mut v) = RUNNING.lock() {
         v.retain(|p| *p != pid);
@@ -130,7 +149,11 @@ pub fn spawn(
     done_fn: String,
     line_fn: Option<String>,
     tx: Sender<ProcMsg>,
-) {
+) -> bool {
+    let live = line_fn.is_some();
+    if live && !reserve(&mod_id) {
+        return false;
+    }
     std::thread::spawn(move || {
         let mut cmd = Command::new(&path);
         cmd.args(&args).current_dir(&root).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
@@ -184,8 +207,12 @@ pub fn spawn(
                 }
             }
         };
+        if live {
+            release(&mod_id);
+        }
         let _ = tx.send(ProcMsg::Done { mod_id, function: done_fn, code, output });
     });
+    true
 }
 
 #[cfg(test)]

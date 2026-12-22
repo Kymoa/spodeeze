@@ -155,8 +155,10 @@ export component MiniWindow inherits Window {
                     }
                     TouchArea {
                         enabled: root.has-track;
-                        clicked => {
-                            root.seek-requested(root.duration-secs * Math.max(0, Math.min(1, self.mouse-x / self.width)));
+                        pointer-event(event) => {
+                            if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left) {
+                                root.seek-requested(root.duration-secs * Math.max(0, Math.min(1, self.mouse-x / self.width)));
+                            }
                         }
                     }
                 }

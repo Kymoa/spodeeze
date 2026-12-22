@@ -353,8 +353,10 @@ export component NowPlayingView inherits Rectangle {
                     np-bar := TouchArea {
                         enabled: PlayerState.has-track;
                         mouse-cursor: MouseCursor.pointer;
-                        clicked => {
-                            PlayerState.seek-requested(PlayerState.duration-secs * Math.max(0, Math.min(1, self.mouse-x / self.width)));
+                        pointer-event(event) => {
+                            if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left) {
+                                PlayerState.seek-requested(PlayerState.duration-secs * Math.max(0, Math.min(1, self.mouse-x / self.width)));
+                            }
                         }
                     }
                 }

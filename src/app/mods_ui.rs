@@ -57,6 +57,11 @@ impl Ctx {
         for e in refused {
             self.toast(&format!("Mod non installé, {e}"));
         }
+        // Contenu nouveau ou remplacé : l'ancien accord ne vaut plus.
+        for id in &unpacked {
+            let _ = self.db.set_setting(&format!("mod_enabled:{id}"), "0");
+            let _ = self.db.set_setting(&format!("mod_exec_ok:{id}"), "0");
+        }
         {
             let get = |k: &str| self.db.get_setting(k).ok().flatten();
             self.mods.borrow_mut().load_dir(&self.mods_dir, &get);

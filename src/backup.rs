@@ -90,10 +90,10 @@ fn same_file(a: &Path, b: &Path) -> bool {
     }
 }
 
-/// Copie sans jamais laisser de fichier partiel (le temporaire porte toujours le même nom : un
-/// reste d'arrêt brutal est réutilisé au lieu de s'accumuler).
+/// Copie sans jamais laisser de fichier partiel. Le temporaire est propre à ce processus : deux
+/// Spodeeze ouverts en même temps n'écrivent pas dans le même.
 fn copy_complete(src: &Path, dest: &Path) -> std::io::Result<()> {
-    let partial = suffixed(dest, ".partiel");
+    let partial = suffixed(dest, &format!(".{}.partiel", std::process::id()));
     std::fs::copy(src, &partial)
         .and_then(|_| std::fs::rename(&partial, dest))
         .inspect_err(|_| {
