@@ -25,6 +25,40 @@ pub enum ProcMsg {
     Done { mod_id: String, function: String, code: i64, output: String },
 }
 
+/// Programmes en cours, pour les arrêter à la fermeture de l'application.
+static RUNNING: std::sync::Mutex<Vec<u32>> = std::sync::Mutex::new(Vec::new());
+
+fn track(pid: u32, on: bool) {
+    if let Ok(mut v) = RUNNING.lock() {
+        v.retain(|p| *p != pid);
+        if on {
+            v.push(pid);
+        }
+    }
+}
+
+/// Arrête un programme et ceux qu'il a lancés lui-même (ex. ffmpeg lancé par yt-dlp).
+fn kill_tree(pid: u32) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let _ = Command::new("taskkill")
+            .args(["/T", "/F", "/PID", &pid.to_string()])
+            .creation_flags(0x0800_0000)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+    #[cfg(not(windows))]
+    let _ = pid;
+}
+
+/// Arrête les programmes des mods encore en cours.
+pub fn kill_all() {
+    let pids = RUNNING.lock().map(|v| v.clone()).unwrap_or_default();
+    pids.into_iter().for_each(kill_tree);
+}
+
 /// Tronque un texte à `max` caractères (sans couper un caractère UTF-8).
 pub fn truncate(s: &str, max: usize) -> String {
     s.chars().take(max).collect()
@@ -117,12 +151,14 @@ pub fn spawn(
                     ),
                     None => (read_all(out_pipe), read_all(err_pipe)),
                 };
+                track(child.id(), true);
                 let start = Instant::now();
                 let mut timed_out = false;
                 let code = loop {
                     match child.try_wait() {
                         Ok(Some(st)) => break st.code().unwrap_or(-1) as i64,
                         Ok(None) if start.elapsed() > PROCESS_TIMEOUT => {
+                            kill_tree(child.id());
                             let _ = child.kill();
                             let _ = child.wait();
                             timed_out = true;
@@ -132,6 +168,7 @@ pub fn spawn(
                         Err(_) => break -1,
                     }
                 };
+                track(child.id(), false);
                 let stdout = t_out.join().unwrap_or_default();
                 let stderr = t_err.join().unwrap_or_default();
                 if timed_out {

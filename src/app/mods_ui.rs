@@ -53,7 +53,10 @@ impl Ctx {
         self.mods_restore_accent();
         mods::samples::ensure_dir(&self.mods_dir);
         // Paquets .spmod déposés dans le dossier : décompressés, jamais activés tout seuls.
-        let unpacked = mods::package::unpack_new(&self.mods_dir);
+        let (unpacked, refused) = mods::package::unpack_new(&self.mods_dir);
+        for e in refused {
+            self.toast(&format!("Mod non installé, {e}"));
+        }
         {
             let get = |k: &str| self.db.get_setting(k).ok().flatten();
             self.mods.borrow_mut().load_dir(&self.mods_dir, &get);
@@ -268,7 +271,9 @@ impl Ctx {
         let current = self.mods.borrow().page_info();
         if let Some(f) = current.as_ref().and_then(|info| info.fields.iter().find(|f| f.folder)) {
             if !folders.contains(&f.value) {
-                let first = folders.first().cloned().unwrap_or_default();
+                // Le dernier dossier choisi, sinon le premier de la bibliothèque.
+                let saved = self.db.get_setting("mod_folder").ok().flatten().filter(|s| folders.contains(s));
+                let first = saved.or_else(|| folders.first().cloned()).unwrap_or_default();
                 if first != f.value {
                     self.mods.borrow_mut().set_page_value_at(f.index, first);
                 }
@@ -661,6 +666,7 @@ pub(super) fn wire(ctx: &Rc<Ctx>, ui: &MainWindow) {
             // Seuls les dossiers surveillés par la bibliothèque sont acceptés.
             let allowed = ctx.db.folders().unwrap_or_default().iter().any(|f| f.as_str() == path.as_str());
             if let (Ok(i), true) = (usize::try_from(i), allowed) {
+                let _ = ctx.db.set_setting("mod_folder", path.as_str());
                 ctx.mods.borrow_mut().set_page_value_at(i, path.to_string());
                 ctx.mods_refresh_ui();
             }

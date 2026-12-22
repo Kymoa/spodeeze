@@ -16,6 +16,11 @@ jobs:
       - name: Vérifie que l'étiquette correspond à la version
         shell: bash
         run: grep -q "^version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - name: Contrôles
+        run: |
+          rustup component add clippy
+          cargo clippy --locked -- -D warnings
+          cargo test --locked
       - name: Compilation
         run: cargo build --release --locked
       - name: Publication

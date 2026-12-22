@@ -102,6 +102,13 @@ export component MainWindow inherits Window {
         }
     }
 
+    property <bool> overlay-open: EditState.open || PlayerState.player-open;
+    changed overlay-open => {
+        if (!root.overlay-open) {
+            main-scope.focus();
+        }
+    }
+
     // Raccourcis clavier globaux (ils ne se déclenchent pas pendant la saisie dans un champ).
     main-scope := FocusScope {
         width: parent.width;

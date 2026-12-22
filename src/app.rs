@@ -1544,6 +1544,14 @@ pub fn run() -> Result<(), slint::PlatformError> {
             }
         }
     });
+    hs.on_open_recent({
+        let ctx = ctx.clone();
+        move |i| {
+            if let Ok(i) = usize::try_from(i) {
+                ctx.home_open_recent(i);
+            }
+        }
+    });
     hs.on_play_favorite({
         let ctx = ctx.clone();
         move |i| {
@@ -1999,6 +2007,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     }
 
     let result = ui.run();
+    crate::mods::kill_programs();
     drop(media_timer);
     drop(backup_timer);
     ctx.finish_listen();

@@ -172,8 +172,11 @@ export component PlayerBar inherits Rectangle {
                     bar-ta := TouchArea {
                         enabled: PlayerState.has-track;
                         mouse-cursor: MouseCursor.pointer;
-                        clicked => {
-                            PlayerState.seek-requested(PlayerState.duration-secs * Math.max(0, Math.min(1, self.mouse-x / self.width)));
+                        // Au relâchement, même après avoir glissé hors de la barre.
+                        pointer-event(event) => {
+                            if (event.kind == PointerEventKind.up && event.button == PointerEventButton.left) {
+                                PlayerState.seek-requested(PlayerState.duration-secs * Math.max(0, Math.min(1, self.mouse-x / self.width)));
+                            }
                         }
                     }
                 }

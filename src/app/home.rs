@@ -193,6 +193,17 @@ impl Ctx {
         }
     }
 
+    /// Clic sur un album récent : sa page s'ouvre.
+    pub(super) fn home_open_recent(&self, i: usize) {
+        let key = self.home.borrow().recent_keys.get(i).cloned();
+        let Some(key) = key else { return };
+        *self.album_open.borrow_mut() = Some(key);
+        self.refresh_album_detail();
+        if let Some(ui) = self.ui.upgrade() {
+            ui.set_current_page(2);
+        }
+    }
+
     pub(super) fn home_play_favorite(&self, i: usize) {
         let ids = self.home.borrow().favorites.clone();
         self.play_ids(ids, i);

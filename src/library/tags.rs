@@ -37,6 +37,7 @@ pub fn write_tags(path: &Path, t: &TrackTags) -> Result<(), String> {
         let data = std::fs::read(cover).map_err(|e| format!("Jaquette illisible : {e}"))?;
         let ext = cover.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         let mime = if ext == "png" { MimeType::Png } else { MimeType::Jpeg };
+        tag.remove_picture_type(PictureType::CoverFront);
         tag.push_picture(Picture::unchecked(data).pic_type(PictureType::CoverFront).mime_type(mime).build());
     }
     tagged.save_to_path(path, WriteOptions::default()).map_err(|e| format!("Écriture des tags impossible : {e}"))

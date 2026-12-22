@@ -627,12 +627,18 @@ impl ModManager {
                 found.push((p.clone(), None, name));
             }
         }
+        // Ce qui était saisi dans un formulaire survit au rechargement.
+        let typed: HashMap<String, HashMap<String, String>> =
+            self.mods.iter().map(|m| (m.file.clone(), m.shared.borrow().page.values.clone())).collect();
         self.mods = found
             .iter()
             .map(|(entry, root, id)| {
                 let enabled = get(&format!("mod_enabled:{id}")).map(|v| v == "1").unwrap_or(false);
                 let store = get(&format!("mod_store:{id}")).unwrap_or_default();
                 let mut m = LoadedMod::load(entry, root.as_deref(), id.clone(), enabled, &store, &self.proc_tx);
+                if let Some(values) = typed.get(id) {
+                    m.shared.borrow_mut().page.values = values.clone();
+                }
                 // Un mod qui lance des programmes sans accord (ou qui vient de le demander) reste éteint.
                 if m.meta.exec && get(&format!("mod_exec_ok:{id}")).as_deref() != Some("1") {
                     m.enabled = false;

@@ -20,6 +20,17 @@ export component EditTrackDialog inherits Rectangle {
     Rectangle { background: #000000b8; }
     TouchArea { }
 
+    // Échap ferme la fenêtre, où que soit le curseur dedans.
+    init => { keys.focus(); }
+    keys := FocusScope {
+    key-pressed(event) => {
+        if (event.text == Key.Escape) {
+            EditState.cancel();
+            return accept;
+        }
+        return reject;
+    }
+
     Rectangle {
         width: Math.min(580px, parent.width - 48px);
         height: Math.min(parent.height - 48px, 640px);
@@ -151,4 +162,5 @@ export component EditTrackDialog inherits Rectangle {
             }
         }
     }
+}
 }

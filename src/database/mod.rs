@@ -328,6 +328,12 @@ impl Database {
                 params![cover, album_id],
             )?;
         }
+        // Fichier modifié : son volume d'égalisation est à remesurer.
+        self.conn.execute(
+            "DELETE FROM settings WHERE key = (SELECT 'gain:' || id FROM tracks
+                 WHERE path = ?1 AND (file_size <> ?2 OR modified_secs <> ?3))",
+            params![t.path, t.file_size as i64, t.modified_secs],
+        )?;
         self.conn.execute(
             "INSERT INTO tracks(path, title, artist_id, album_id, genre, track_no,
                                 duration_secs, file_size, modified_secs, added_at, cover_path)

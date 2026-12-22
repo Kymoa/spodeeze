@@ -101,12 +101,23 @@ pub fn find_sibling(audio: &Path) -> Option<PathBuf> {
 pub fn load(path: &Path) -> Result<Lyrics, String> {
     let bytes = std::fs::read(path)
         .map_err(|e| format!("Lecture impossible de {} : {e}", path.display()))?;
-    Ok(parse(&String::from_utf8_lossy(&bytes)))
+    Ok(parse(&decode(bytes)))
+}
+
+/// UTF-8, sinon l'ancien encodage Windows d'Europe de l'Ouest (les accents restent lisibles).
+fn decode(bytes: Vec<u8>) -> String {
+    String::from_utf8(bytes).unwrap_or_else(|e| e.into_bytes().into_iter().map(char::from).collect())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn accents_d_un_fichier_non_utf8() {
+        assert_eq!(decode(vec![b'd', 0xE9, b'j', 0xE0]), "déjà");
+        assert_eq!(decode("déjà".as_bytes().to_vec()), "déjà");
+    }
 
     #[test]
     fn temps_valides_et_invalides() {

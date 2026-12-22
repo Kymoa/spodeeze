@@ -14,6 +14,7 @@ component TileRow inherits Rectangle {
     in property <int> menu-kind: 0;
     in property <int> context: 0;
     callback play(int);
+    callback open(int);
 
     height: 292px;
     VerticalLayout {
@@ -41,7 +42,7 @@ component TileRow inherits Rectangle {
                 cover: t.cover;
                 title: t.title;
                 subtitle: t.subtitle;
-                open => { root.play(i); }
+                open => { root.open(i); }
                 play => { root.play(i); }
             }
         }
@@ -170,6 +171,7 @@ export component HomeView inherits Rectangle {
                 menu-kind: 2;
                 context: 5;
                 tiles: HomeState.recent;
+                open(i) => { HomeState.open-recent(i); }
                 play(i) => { HomeState.play-recent(i); }
             }
             if HomeState.favorites.length > 0 : TileRow {
@@ -177,6 +179,7 @@ export component HomeView inherits Rectangle {
                 menu-kind: 1;
                 context: 3;
                 tiles: HomeState.favorites;
+                open(i) => { HomeState.play-favorite(i); }
                 play(i) => { HomeState.play-favorite(i); }
             }
             if HomeState.top.length > 0 : TileRow {
@@ -184,6 +187,7 @@ export component HomeView inherits Rectangle {
                 menu-kind: 1;
                 context: 4;
                 tiles: HomeState.top;
+                open(i) => { HomeState.play-top(i); }
                 play(i) => { HomeState.play-top(i); }
             }
         }

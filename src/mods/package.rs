@@ -60,6 +60,7 @@ pub fn extract(pkg: &Path, mods_dir: &Path) -> Result<String, String> {
     };
     let target = mods_dir.join(&id);
     std::fs::create_dir_all(&target).map_err(|e| format!("Dossier des mods inaccessible : {e}"))?;
+    let mut left = MAX_TOTAL;
     for (i, rel) in entries {
         let rel = match &strip {
             Some(s) => rel.strip_prefix(s).map(Path::to_path_buf).unwrap_or(rel),
@@ -72,7 +73,9 @@ pub fn extract(pkg: &Path, mods_dir: &Path) -> Result<String, String> {
         let f = zip.by_index(i).map_err(|e| format!("Paquet illisible : {e}"))?;
         let mut out = File::create(&dest).map_err(|e| format!("Écriture impossible : {e}"))?;
         // Limite aussi la taille réellement décompressée (une archive peut mentir sur sa taille).
-        io::copy(&mut f.take(MAX_TOTAL), &mut out).map_err(|e| format!("Décompression impossible : {e}"))?;
+        let written =
+            io::copy(&mut f.take(left + 1), &mut out).map_err(|e| format!("Décompression impossible : {e}"))?;
+        left = left.checked_sub(written).ok_or("Paquet trop volumineux (600 Mo maximum).")?;
     }
     // Le marqueur est recréé (et pas seulement réécrit) pour que sa date soit bien celle de cette
     // installation : sinon un fichier vide déjà présent garde sa date et le paquet serait
@@ -133,10 +136,11 @@ fn modified(p: &Path) -> Option<SystemTime> {
 }
 
 /// Décompresse les paquets du dossier des mods qui ne le sont pas encore (ou qui ont été remplacés
-/// par une version plus récente). Renvoie les identifiants des mods fraîchement installés.
-pub fn unpack_new(mods_dir: &Path) -> Vec<String> {
-    let Ok(rd) = std::fs::read_dir(mods_dir) else { return Vec::new() };
-    let mut done = Vec::new();
+/// par une version plus récente). Renvoie les identifiants des mods fraîchement installés et les
+/// messages des paquets refusés.
+pub fn unpack_new(mods_dir: &Path) -> (Vec<String>, Vec<String>) {
+    let Ok(rd) = std::fs::read_dir(mods_dir) else { return Default::default() };
+    let (mut done, mut errors) = (Vec::new(), Vec::new());
     for p in rd.filter_map(|e| e.ok()).map(|e| e.path()) {
         if !p.is_file() || !is_package(&p) {
             continue;
@@ -148,12 +152,13 @@ pub fn unpack_new(mods_dir: &Path) -> Vec<String> {
             _ => false,
         };
         if !up_to_date {
-            if let Ok(id) = extract(&p, mods_dir) {
-                done.push(id);
+            match extract(&p, mods_dir) {
+                Ok(id) => done.push(id),
+                Err(e) => errors.push(format!("{stem}.{EXT} : {e}")),
             }
         }
     }
-    done
+    (done, errors)
 }
 
 #[cfg(test)]
@@ -182,11 +187,13 @@ mod tests {
     fn paquet_decompresse_dans_un_dossier_et_se_charge() {
         let d = tmp("ok");
         make_zip(&d.join("telechargeur.spmod"), &[("mod.rhai", b"// name: T\nfn on_start() {}"), ("bin/outil.exe", b"MZ")]);
-        assert_eq!(unpack_new(&d), vec!["telechargeur".to_string()]);
+        assert_eq!(unpack_new(&d).0, vec!["telechargeur".to_string()]);
         assert!(d.join("telechargeur/mod.rhai").is_file());
         assert!(d.join("telechargeur/bin/outil.exe").is_file());
         // Déjà installé : rien à refaire.
-        assert!(unpack_new(&d).is_empty());
+        assert!(unpack_new(&d).0.is_empty());
+        std::fs::write(d.join("casse.spmod"), b"rien").unwrap();
+        assert_eq!(unpack_new(&d).1.len(), 1);
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -194,15 +201,15 @@ mod tests {
     fn paquet_deja_installe_n_est_pas_redecompresse_apres_remplacement() {
         let d = tmp("remplace");
         make_zip(&d.join("m.spmod"), &[("mod.rhai", b"v1")]);
-        assert_eq!(unpack_new(&d), vec!["m".to_string()]);
+        assert_eq!(unpack_new(&d).0, vec!["m".to_string()]);
         // Le paquet est remplacé par une version plus récente : une seule nouvelle installation.
         std::thread::sleep(std::time::Duration::from_millis(50));
         make_zip(&d.join("m.spmod"), &[("mod.rhai", b"v2")]);
-        assert_eq!(unpack_new(&d), vec!["m".to_string()]);
+        assert_eq!(unpack_new(&d).0, vec!["m".to_string()]);
         assert_eq!(std::fs::read_to_string(d.join("m/mod.rhai")).unwrap(), "v2");
         // Le mod mis à jour sur place n'est plus écrasé aux lancements suivants.
         std::fs::write(d.join("m/mod.rhai"), "v3").unwrap();
-        assert!(unpack_new(&d).is_empty());
+        assert!(unpack_new(&d).0.is_empty());
         assert_eq!(std::fs::read_to_string(d.join("m/mod.rhai")).unwrap(), "v3");
         let _ = std::fs::remove_dir_all(&d);
     }
