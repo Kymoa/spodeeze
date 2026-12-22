@@ -688,6 +688,7 @@ impl Ctx {
                     self.toast(&format!("Bibliothèque mise à jour : {} morceau(x) ajouté(s) ou modifié(s)", r.added_or_updated));
                 }
                 self.reload();
+                self.refresh_home();
                 if let Some(b) = self.auto_backup.borrow_mut().as_mut() {
                     b.mark_dirty();
                 }
