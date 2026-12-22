@@ -30,7 +30,7 @@ Un `Source` rodio personnalisé enchaîne : décodage → égaliseur (10 filtres
 
 ## Risques identifiés
 1. Licence Slint (voir ci-dessus).
-2. Changements d'API rodio 0.22 : valider seek, pause et sortie avant de bâtir dessus.
+2. Changements d'API rodio (0.23) : valider seek, pause et sortie à chaque mise à jour.
 3. Égaliseur/visualiseur : exigent le `Source` personnalisé, pas de solution toute faite.
 4. Grosses bibliothèques : listes virtualisées (`ListView`), pochettes miniatures en cache disque.
 5. Chemins Windows (UTF-16, `\\?\`) : stocker en `PathBuf`/chaîne UTF-8 avec gestion des échecs.

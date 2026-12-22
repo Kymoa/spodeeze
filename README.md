@@ -1,10 +1,6 @@
 # Spodeeze
 
 Lecteur musical desktop Windows, en Rust (interface Slint). Fonctionne en local, sans compte.
-**État : toutes les étapes du cahier des charges sont écrites ; la dernière refonte visuelle
-(v0.10.0 : page Albums avec détail et pochettes personnalisées, pochettes haute définition) est en attente
-de validation à la compilation.**
-
 ## Prérequis (Windows 10/11)
 1. Rust via https://rustup.rs (toolchain `stable-x86_64-pc-windows-msvc`).
 2. « Outils de build C++ » de Visual Studio (*Desktop development with C++*).
@@ -25,7 +21,9 @@ lecteur plein écran (raccourcis clavier), favoris, minuterie de veille, file «
 
 ## Données
 Base SQLite et miniatures de pochettes : `%APPDATA%\Spodeeze\`.
-Spodeeze ne modifie, ne déplace et ne supprime jamais vos fichiers musicaux.
+Spodeeze ne modifie, ne déplace et ne supprime jamais vos fichiers musicaux (exception : les morceaux ajoutés par un mod de téléchargement sont renommés et leurs informations écrites).
+
+Une sauvegarde (bibliothèque, pochettes et copie des musiques) est tenue dans `%USERPROFILE%\Spodeeze\` : après une réinstallation, l'application propose de la restaurer.
 
 ## Licences à connaître avant diffusion
 Slint : GPLv3 ou licence gratuite avec attribution. Symphonia (via rodio) : MPL-2.0.
