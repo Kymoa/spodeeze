@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread::JoinHandle;
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 /// Variable qui redirige le dossier de sauvegarde (essais).
 pub const ENV_DIR: &str = "SPODEEZE_BACKUP_DIR";
@@ -160,11 +160,13 @@ fn copy_track(db: &Database, root: &Path, track: &TrackCopy) -> Result<bool, std
 }
 
 /// Une sauvegarde complète. `Ok(false)` : bibliothèque vide, rien n'est écrit.
+/// `session_saved` passe à vrai dès que la base est écrite, même si une musique échoue ensuite :
+/// la sauvegarde de la session précédente n'est mise de côté qu'une fois.
 pub fn run(
     db_path: &Path,
     cover_dir: &Path,
     root: &Path,
-    first: bool,
+    session_saved: &AtomicBool,
     copy_music: bool,
     cancel: &AtomicBool,
 ) -> Result<bool, String> {
@@ -173,7 +175,8 @@ pub fn run(
         return Ok(false);
     }
     // La base d'abord : elle est à l'abri même si les musiques ne peuvent pas être copiées.
-    save_database(&db, cover_dir, root, first)?;
+    save_database(&db, cover_dir, root, !session_saved.load(Ordering::Relaxed))?;
+    session_saved.store(true, Ordering::Relaxed);
     if !copy_music {
         return Ok(true);
     }
@@ -263,6 +266,15 @@ pub fn set_aside(root: &Path) -> Result<(), String> {
 
 // ---- En tâche de fond ----------------------------------------------------------------------------
 
+/// Délai minimal entre deux sauvegardes dues aux petites écritures (la position de lecture est
+/// enregistrée toutes les 5 secondes).
+const DELAY: Duration = Duration::from_secs(120);
+
+/// Faut-il sauvegarder ? `pending` (démarrage, fin d'analyse) n'attend pas.
+fn is_due(pending: bool, changed: bool, since_last: Option<Duration>) -> bool {
+    pending || (changed && since_last.is_none_or(|d| d >= DELAY))
+}
+
 /// Lance les sauvegardes dans un thread, une seule à la fois.
 pub struct AutoBackup {
     db_path: PathBuf,
@@ -271,8 +283,8 @@ pub struct AutoBackup {
     handle: Option<JoinHandle<Result<bool, String>>>,
     cancel: Arc<AtomicBool>,
     /// La sauvegarde de début de session a déjà été mise de côté.
-    saved_once: bool,
-    first_running: bool,
+    session_saved: Arc<AtomicBool>,
+    last_start: Option<Instant>,
     pending: bool,
     seen_changes: i64,
     last_error: String,
@@ -286,8 +298,8 @@ impl AutoBackup {
             root,
             handle: None,
             cancel: Arc::default(),
-            saved_once: false,
-            first_running: false,
+            session_saved: Arc::default(),
+            last_start: None,
             pending: true,
             seen_changes: 0,
             last_error: String::new(),
@@ -302,8 +314,7 @@ impl AutoBackup {
     fn collect(&mut self) -> Option<String> {
         let result = self.handle.take()?.join().unwrap_or_else(|_| Err("Sauvegarde interrompue.".into()));
         match result {
-            Ok(written) => {
-                self.saved_once |= written && self.first_running;
+            Ok(_) => {
                 self.last_error.clear();
                 None
             }
@@ -321,13 +332,13 @@ impl AutoBackup {
             return None;
         }
         let error = self.collect();
-        if self.pending || changes != self.seen_changes {
+        if is_due(self.pending, changes != self.seen_changes, self.last_start.map(|t| t.elapsed())) {
             self.pending = false;
             self.seen_changes = changes;
-            self.first_running = !self.saved_once;
+            self.last_start = Some(Instant::now());
             let (db, covers, root) = (self.db_path.clone(), self.cover_dir.clone(), self.root.clone());
-            let (first, cancel) = (self.first_running, self.cancel.clone());
-            self.handle = Some(std::thread::spawn(move || run(&db, &covers, &root, first, true, &cancel)));
+            let (saved, cancel) = (self.session_saved.clone(), self.cancel.clone());
+            self.handle = Some(std::thread::spawn(move || run(&db, &covers, &root, &saved, true, &cancel)));
         }
         error
     }
@@ -337,7 +348,7 @@ impl AutoBackup {
     pub fn finish(&mut self) {
         self.cancel.store(true, Ordering::Relaxed);
         self.collect();
-        let _ = run(&self.db_path, &self.cover_dir, &self.root, !self.saved_once, false, &self.cancel);
+        let _ = run(&self.db_path, &self.cover_dir, &self.root, &self.session_saved, false, &self.cancel);
     }
 }
 
@@ -390,7 +401,8 @@ mod tests {
 
     fn save(t: &Temp, first: bool) -> Result<bool, String> {
         let data = t.0.join("data");
-        run(&data.join(DB_NAME), &data.join("covers"), &t.0.join("save"), first, true, &AtomicBool::new(false))
+        let session = AtomicBool::new(!first);
+        run(&data.join(DB_NAME), &data.join("covers"), &t.0.join("save"), &session, true, &AtomicBool::new(false))
     }
 
     fn open(t: &Temp) -> Database {
@@ -488,6 +500,37 @@ mod tests {
         assert!(Path::new(tracks[0].cover_path.as_ref().unwrap()).is_file());
         let copy = root.join(db.copy_of(tracks[0].id).unwrap().unwrap());
         assert_eq!(std::fs::read(copy).unwrap(), b"la musique");
+    }
+
+    #[test]
+    fn une_musique_impossible_a_copier_ne_fait_pas_perdre_la_session_precedente() {
+        let t = Temp::new("copy-fail");
+        let a = t.file("m/a.mp3", b"a");
+        let db = open(&t);
+        db.upsert_track(&track(&a, None)).unwrap();
+        // Sauvegarde de la « session d'avant » : une seule piste, un réglage reconnaissable.
+        db.set_setting("session", "avant").unwrap();
+        t.file("save/Musique", b"un fichier a la place du dossier");
+        assert!(save(&t, true).is_err());
+
+        let session = AtomicBool::new(false);
+        let data = t.0.join("data");
+        let pass = || run(&data.join(DB_NAME), &data.join("covers"), &t.0.join("save"), &session, true, &AtomicBool::new(false));
+        db.set_setting("session", "apres").unwrap();
+        assert!(pass().is_err());
+        assert!(pass().is_err());
+        let previous = Database::open(&t.0.join("save").join(PREVIOUS)).unwrap();
+        assert_eq!(previous.get_setting("session").unwrap().as_deref(), Some("avant"));
+    }
+
+    #[test]
+    fn delai_entre_deux_sauvegardes() {
+        let secs = |s| Some(Duration::from_secs(s));
+        assert!(is_due(true, false, secs(1)));
+        assert!(is_due(false, true, None));
+        assert!(!is_due(false, true, secs(10)));
+        assert!(is_due(false, true, secs(120)));
+        assert!(!is_due(false, false, secs(500)));
     }
 
     #[test]

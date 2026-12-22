@@ -560,6 +560,10 @@ impl Ctx {
 
     /// Met la sauvegarde à jour en tâche de fond si quelque chose a changé.
     fn tick_backup(&self) {
+        // L'analyse écrit dans la base : on attend sa fin, qui relance la sauvegarde.
+        if self.scanning.get() {
+            return;
+        }
         let changes = self.db.change_count().unwrap_or(0);
         let error = self.auto_backup.borrow_mut().as_mut().and_then(|b| b.tick(changes));
         if let Some(e) = error {
