@@ -3,6 +3,7 @@ import { ModRow, ModButton, ModInput } from "models.slint";
 export global SettingsState {
     in-out property <string> version;
     in-out property <string> data-dir;
+    in property <string> backup-dir;
     in-out property <string> message;
     // Image (pochette) en arrière-plan du lecteur plein écran
     in-out property <bool> backdrop: true;

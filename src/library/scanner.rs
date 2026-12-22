@@ -6,7 +6,7 @@ use crate::models::ScannedTrack;
 use lofty::file::{AudioFile, TaggedFileExt};
 use lofty::picture::PictureType;
 use lofty::tag::Accessor;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::time::UNIX_EPOCH;
 use walkdir::WalkDir;
@@ -33,6 +33,7 @@ pub struct ScanReport {
     pub added_or_updated: usize,
     pub unchanged: usize,
     pub removed: usize,
+    pub moved: usize,
     pub errors: Vec<String>,
 }
 
@@ -202,42 +203,90 @@ fn signature(meta: &std::fs::Metadata) -> (i64, i64) {
     (meta.len() as i64, mtime)
 }
 
+/// Un fichier : chemin et (taille, date de modification).
+type FileSig = (String, (i64, i64));
+
+/// Reconnaît les fichiers déplacés ou renommés : paires (ancien chemin, nouveau chemin). Les
+/// critères vont du plus sûr au moins sûr, et une paire n'est retenue que s'il n'y a qu'un seul
+/// candidat de chaque côté : en cas de doute on ne devine pas.
+fn match_moved(gone: &[FileSig], new: &[FileSig]) -> Vec<(String, String)> {
+    let lower = |s: Option<&std::ffi::OsStr>| s.map(|s| s.to_string_lossy().to_lowercase());
+    let name = |p: &str| lower(Path::new(p).file_name());
+    let parent = |p: &str| lower(Path::new(p).parent().and_then(Path::file_name));
+    let ext = |p: &str| lower(Path::new(p).extension());
+    type Key<'a> = Box<dyn Fn(&str, (i64, i64)) -> Option<String> + 'a>;
+    let keys: [Key; 4] = [
+        // Même dossier direct et même nom : un dossier d'album déplacé.
+        Box::new(|p, (size, _)| Some(format!("{size}/{}/{}", parent(p)?, name(p)?))),
+        Box::new(|p, (size, mtime)| Some(format!("{size}/{}/{mtime}", name(p)?))),
+        Box::new(|p, (size, _)| Some(format!("{size}/{}", name(p)?))),
+        // Renommé : même taille, même date, même type.
+        Box::new(|p, (size, mtime)| (mtime != 0).then(|| format!("{size}/{mtime}/{}", ext(p).unwrap_or_default()))),
+    ];
+    let mut pairs = Vec::new();
+    let mut used_gone: HashSet<&str> = HashSet::new();
+    let mut used_new: HashSet<&str> = HashSet::new();
+    for key in &keys {
+        let group = |list: &'_ [FileSig], used: &HashSet<&str>| {
+            let mut map: HashMap<String, Vec<usize>> = HashMap::new();
+            for (i, (p, sig)) in list.iter().enumerate() {
+                if sig.0 > 0 && !used.contains(p.as_str()) {
+                    if let Some(k) = key(p, *sig) {
+                        map.entry(k).or_default().push(i);
+                    }
+                }
+            }
+            map
+        };
+        let olds = group(gone, &used_gone);
+        let news = group(new, &used_new);
+        for (k, o) in olds {
+            if let (1, Some([n])) = (o.len(), news.get(&k).map(Vec::as_slice)) {
+                let (old, new) = (gone[o[0]].0.as_str(), new[*n].0.as_str());
+                used_gone.insert(old);
+                used_new.insert(new);
+                pairs.push((old.to_string(), new.to_string()));
+            }
+        }
+    }
+    pairs
+}
+
 /// Analyse les dossiers de façon incrémentale : les fichiers inchangés ne sont pas relus,
 /// les doublons (dossiers imbriqués) sont ignorés, une erreur sur un fichier n'arrête pas le scan.
-/// Les morceaux dont le fichier a disparu sont retirés de la bibliothèque (pas du disque),
-/// uniquement si leur dossier racine est accessible (disque débranché => on ne touche à rien).
+///
+/// Un fichier déplacé ou renommé est reconnu et garde sa fiche. Un morceau n'est retiré de la
+/// bibliothèque (jamais du disque) que si son dossier surveillé est là, que le fichier a disparu
+/// et qu'il n'en existe pas de copie de sécurité. `backup_dir` (les copies) n'est jamais analysé.
 pub fn scan_folders(
     db: &Database,
     folders: &[String],
     cover_dir: &Path,
+    backup_dir: Option<&Path>,
     force: bool,
     mut on_progress: impl FnMut(usize),
 ) -> DbResult<ScanReport> {
-    let known = db.known_files()?;
-    let mut seen: HashSet<String> = HashSet::new();
+    let mut known = db.known_files()?;
     let mut report = ScanReport::default();
-    let mut processed = 0usize;
-    let mut writes = 0usize;
-    // Écritures groupées : bien plus rapide qu'une transaction par morceau.
-    let _ = db.begin();
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut found: Vec<FileSig> = Vec::new();
+    let mut roots: Vec<&Path> = Vec::new();
+    let mut vanished: Vec<&Path> = Vec::new();
 
     for folder in folders {
         let root = Path::new(folder);
         if !root.is_dir() {
-            // Dossier supprimé (son parent existe encore) : ses morceaux n'existent plus.
-            // Parent absent (disque débranché) : on ne touche à rien.
+            // Disque débranché, dossier renommé ou supprimé : rien n'est retiré. Si son parent
+            // est encore là, ses fichiers peuvent être reconnus ailleurs.
             if root.parent().is_some_and(|p| p.is_dir()) {
-                for path in known.keys() {
-                    if Path::new(path).starts_with(root) && !Path::new(path).exists() && db.delete_track(path).is_ok() {
-                        report.removed += 1;
-                    }
-                }
-            } else {
-                report.errors.push(format!("Dossier introuvable : {folder}"));
+                vanished.push(root);
             }
+            report.errors.push(format!("Dossier introuvable (ses morceaux sont gardés) : {folder}"));
             continue;
         }
-        for entry in WalkDir::new(root).follow_links(false) {
+        roots.push(root);
+        let inside_backup = |p: &Path| backup_dir.is_some_and(|b| p.starts_with(b));
+        for entry in WalkDir::new(root).follow_links(false).into_iter().filter_entry(|e| !inside_backup(e.path())) {
             let entry = match entry {
                 Ok(e) => e,
                 Err(e) => {
@@ -252,54 +301,88 @@ pub fn scan_folders(
             if !seen.insert(path_str.clone()) {
                 continue;
             }
-            processed += 1;
-            if processed.is_multiple_of(25) {
-                on_progress(processed);
-            }
-            let (size, mtime) = match entry.metadata() {
-                Ok(m) => signature(&m),
-                Err(e) => {
-                    report.errors.push(format!("{path_str} : {e}"));
-                    continue;
-                }
-            };
-            // `force` : ré-analyse tout, même les fichiers inchangés (pochettes, tags).
-            if !force && known.get(&path_str) == Some(&(size, mtime)) {
-                report.unchanged += 1;
-                continue;
-            }
-            match read_metadata(entry.path(), cover_dir) {
-                Ok(mut t) => {
-                    t.file_size = size as u64;
-                    t.modified_secs = mtime;
-                    match db.upsert_track(&t) {
-                        Ok(()) => {
-                            report.added_or_updated += 1;
-                            writes += 1;
-                            if writes.is_multiple_of(200) {
-                                let _ = db.commit();
-                                let _ = db.begin();
-                            }
-                        }
-                        Err(e) => report.errors.push(format!("{path_str} : base de données : {e}")),
-                    }
-                }
-                Err(msg) => report.errors.push(msg),
-            }
-        }
-        // Fichiers disparus sous ce dossier (retrait de la bibliothèque uniquement).
-        for path in known.keys() {
-            if Path::new(path).starts_with(root)
-                && !seen.contains(path)
-                && !Path::new(path).exists()
-                && db.delete_track(path).is_ok()
-            {
-                report.removed += 1;
+            match entry.metadata() {
+                Ok(m) => found.push((path_str, signature(&m))),
+                Err(e) => report.errors.push(format!("{path_str} : {e}")),
             }
         }
     }
+
+    // Morceaux ayant une copie de sécurité bien présente.
+    let copied: HashSet<String> = match backup_dir {
+        Some(dir) => db
+            .copies()?
+            .into_iter()
+            .filter(|c| c.copy.as_ref().is_some_and(|rel| dir.join(rel).is_file()))
+            .map(|c| c.path)
+            .collect(),
+        None => HashSet::new(),
+    };
+    let seen_lower: HashSet<String> = seen.iter().map(|p| p.to_lowercase()).collect();
+    // Disparu : absent du parcours et du disque (ou renommé en changeant seulement la casse).
+    let missing = |p: &str| {
+        !seen.contains(p) && (!Path::new(p).exists() || seen_lower.contains(&p.to_lowercase()))
+    };
+    let under = |p: &str, list: &[&Path]| list.iter().any(|r| Path::new(p).starts_with(r));
+    let gone: Vec<FileSig> = known
+        .iter()
+        .filter(|(p, _)| missing(p) && (under(p, &roots) || under(p, &vanished) || copied.contains(*p)))
+        .map(|(p, sig)| (p.clone(), *sig))
+        .collect();
+    let new: Vec<FileSig> = found.iter().filter(|(p, _)| !known.contains_key(p)).cloned().collect();
+
+    // Écritures groupées : bien plus rapide qu'une transaction par morceau.
+    let _ = db.begin();
+    let mut moved: HashSet<String> = HashSet::new();
+    let mut reread: HashSet<String> = HashSet::new();
+    for (old, new) in match_moved(&gone, &new) {
+        db.move_track(&old, &new)?;
+        if let Some(sig) = known.remove(&old) {
+            known.insert(new.clone(), sig);
+        }
+        moved.insert(old);
+        reread.insert(new);
+        report.moved += 1;
+    }
+
+    let mut writes = 0usize;
+    for (processed, (path_str, (size, mtime))) in found.iter().enumerate() {
+        if (processed + 1).is_multiple_of(25) {
+            on_progress(processed + 1);
+        }
+        // `force` : ré-analyse tout, même les fichiers inchangés (pochettes, tags).
+        if !force && !reread.contains(path_str) && known.get(path_str) == Some(&(*size, *mtime)) {
+            report.unchanged += 1;
+            continue;
+        }
+        match read_metadata(Path::new(path_str), cover_dir) {
+            Ok(mut t) => {
+                t.file_size = *size as u64;
+                t.modified_secs = *mtime;
+                match db.upsert_track(&t) {
+                    Ok(()) => {
+                        report.added_or_updated += 1;
+                        writes += 1;
+                        if writes.is_multiple_of(200) {
+                            let _ = db.commit();
+                            let _ = db.begin();
+                        }
+                    }
+                    Err(e) => report.errors.push(format!("{path_str} : base de données : {e}")),
+                }
+            }
+            Err(msg) => report.errors.push(msg),
+        }
+    }
+
+    // Fichiers disparus sous un dossier présent (retrait de la bibliothèque uniquement).
+    for (path, _) in &gone {
+        if under(path, &roots) && !moved.contains(path) && !copied.contains(path) && db.delete_track(path).is_ok() {
+            report.removed += 1;
+        }
+    }
     let _ = db.commit();
-    on_progress(processed);
+    on_progress(found.len());
     Ok(report)
 }
 
@@ -354,6 +437,7 @@ mod tests {
             &db,
             &[dir.to_string_lossy().into_owned()],
             &dir,
+            None,
             false,
             |_| {},
         )
@@ -371,10 +455,165 @@ mod tests {
             &db,
             &["Z:\\n_existe_pas_spodeeze".to_string()],
             Path::new("."),
+            None,
             false,
             |_| {},
         )
         .unwrap();
         assert_eq!(report.errors.len(), 1);
+    }
+
+    /// Bibliothèque d'essai : un dossier temporaire avec de « faux » morceaux (un WAV minimal).
+    struct Lib {
+        dir: std::path::PathBuf,
+        db: Database,
+    }
+
+    impl Lib {
+        fn new(name: &str) -> Self {
+            let dir = std::env::temp_dir().join(format!("spodeeze-scan-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            Lib { dir, db: Database::open_in_memory().unwrap() }
+        }
+
+        fn write(&self, rel: &str, samples: u32) {
+            let path = self.dir.join(rel);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, wav(samples)).unwrap();
+        }
+
+        fn folder(&self, rel: &str) -> String {
+            self.dir.join(rel).to_string_lossy().into_owned()
+        }
+
+        fn scan(&self, folders: &[&str], backup: Option<&str>) -> ScanReport {
+            let folders: Vec<String> = folders.iter().map(|f| self.folder(f)).collect();
+            let backup = backup.map(|b| self.dir.join(b));
+            scan_folders(&self.db, &folders, &self.dir, backup.as_deref(), false, |_| {}).unwrap()
+        }
+
+        /// Met en favori, en playlist, à l'historique, avec titre et pochette choisis.
+        fn mark(&self) -> (i64, i64) {
+            let id = self.db.tracks().unwrap()[0].id;
+            self.db.set_favorite(id, true).unwrap();
+            let list = self.db.create_playlist("P").unwrap();
+            self.db.add_to_playlist(list, &[id]).unwrap();
+            self.db.record_listen(id, 30).unwrap();
+            self.db.edit_track(id, "Mon titre", "Moi", "Mon album", false).unwrap();
+            self.db.set_track_cover(id, "choisie.png").unwrap();
+            (id, list)
+        }
+
+        fn assert_kept(&self, (id, list): (i64, i64), rel: &str) {
+            let tracks = self.db.tracks().unwrap();
+            assert_eq!(tracks.len(), 1);
+            let t = &tracks[0];
+            assert_eq!(t.id, id);
+            assert_eq!(Path::new(&t.path), self.dir.join(rel));
+            assert!(t.favorite);
+            assert_eq!(t.title, "Mon titre");
+            assert_eq!(t.cover_path.as_deref(), Some("choisie.png"));
+            assert_eq!(self.db.playlist_track_ids(list).unwrap(), vec![id]);
+            assert_eq!(self.db.listen_totals(0).unwrap().0, 1);
+        }
+    }
+
+    impl Drop for Lib {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.dir);
+        }
+    }
+
+    fn wav(samples: u32) -> Vec<u8> {
+        let data = samples * 2;
+        let mut v = b"RIFF".to_vec();
+        v.extend((36 + data).to_le_bytes());
+        v.extend(b"WAVEfmt ");
+        v.extend(16u32.to_le_bytes());
+        v.extend(1u16.to_le_bytes());
+        v.extend(1u16.to_le_bytes());
+        v.extend(8000u32.to_le_bytes());
+        v.extend(16000u32.to_le_bytes());
+        v.extend(2u16.to_le_bytes());
+        v.extend(16u16.to_le_bytes());
+        v.extend(b"data");
+        v.extend(data.to_le_bytes());
+        v.resize(v.len() + data as usize, 0);
+        v
+    }
+
+    #[test]
+    fn fichier_deplace_d_un_dossier_a_l_autre_dans_les_deux_ordres() {
+        for (from, to) in [("a", "b"), ("b", "a")] {
+            let lib = Lib::new(&format!("move-{from}"));
+            lib.write(&format!("{from}/x.wav"), 100);
+            std::fs::create_dir_all(lib.dir.join(to)).unwrap();
+            lib.scan(&["a", "b"], None);
+            let ids = lib.mark();
+            std::fs::rename(lib.dir.join(from).join("x.wav"), lib.dir.join(to).join("x.wav")).unwrap();
+            let r = lib.scan(&["a", "b"], None);
+            assert_eq!((r.moved, r.removed), (1, 0));
+            lib.assert_kept(ids, &format!("{to}/x.wav"));
+        }
+    }
+
+    #[test]
+    fn fichier_renomme_ou_casse_changee() {
+        let lib = Lib::new("rename");
+        lib.write("a/x.wav", 100);
+        lib.scan(&["a"], None);
+        let ids = lib.mark();
+        std::fs::rename(lib.dir.join("a/x.wav"), lib.dir.join("a/autre nom.wav")).unwrap();
+        lib.scan(&["a"], None);
+        lib.assert_kept(ids, "a/autre nom.wav");
+        std::fs::rename(lib.dir.join("a/autre nom.wav"), lib.dir.join("a/Autre Nom.wav")).unwrap();
+        lib.scan(&["a"], None);
+        lib.assert_kept(ids, "a/Autre Nom.wav");
+    }
+
+    #[test]
+    fn dossier_surveille_renomme_puis_ajoute_de_nouveau() {
+        let lib = Lib::new("root");
+        lib.write("musique/x.wav", 100);
+        lib.scan(&["musique"], None);
+        let ids = lib.mark();
+        std::fs::rename(lib.dir.join("musique"), lib.dir.join("zik")).unwrap();
+        // Au démarrage suivant, le dossier est introuvable : rien n'est retiré.
+        assert_eq!(lib.scan(&["musique"], None).removed, 0);
+        assert_eq!(lib.db.tracks().unwrap().len(), 1);
+        lib.scan(&["musique", "zik"], None);
+        lib.assert_kept(ids, "zik/x.wav");
+    }
+
+    #[test]
+    fn deux_candidats_identiques_on_ne_devine_pas() {
+        let sig = |p: &str| (p.to_string(), (10, 5));
+        assert!(match_moved(&[sig("a/x.wav")], &[sig("b/y.wav"), sig("c/z.wav")]).is_empty());
+        // Deux « intro » dans deux albums déplacés : le dossier direct les départage.
+        let mut pairs = match_moved(
+            &[sig("old/A/intro.wav"), sig("old/B/intro.wav")],
+            &[sig("new/B/intro.wav"), sig("new/A/intro.wav")],
+        );
+        pairs.sort();
+        assert_eq!(pairs[0], ("old/A/intro.wav".to_string(), "new/A/intro.wav".to_string()));
+        assert_eq!(pairs.len(), 2);
+    }
+
+    #[test]
+    fn original_disparu_garde_s_il_a_une_copie_et_copies_jamais_listees() {
+        let lib = Lib::new("copy");
+        lib.write("a/x.wav", 100);
+        lib.write("a/y.wav", 200);
+        lib.write("a/sauvegarde/Musique/x.wav", 100);
+        lib.scan(&["a"], Some("a/sauvegarde"));
+        assert_eq!(lib.db.tracks().unwrap().len(), 2);
+        let x = lib.db.copies().unwrap().into_iter().find(|c| c.path.ends_with("x.wav")).unwrap().id;
+        lib.db.set_copy(x, "Musique/x.wav", 1, 1).unwrap();
+        std::fs::remove_file(lib.dir.join("a/x.wav")).unwrap();
+        std::fs::remove_file(lib.dir.join("a/y.wav")).unwrap();
+        let r = lib.scan(&["a"], Some("a/sauvegarde"));
+        assert_eq!((r.removed, r.moved), (1, 0)); // y (sans copie) part, x reste
+        assert_eq!(lib.db.tracks().unwrap()[0].id, x);
     }
 }

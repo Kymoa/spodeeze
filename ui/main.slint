@@ -32,9 +32,10 @@ import { NowPlayingView } from "views/now_playing.slint";
 import { ModRow, ModButton, ModInput, ModPageField, ModPageButton } from "models.slint";
 import { ModPageState } from "mod_page_state.slint";
 import { ModPageView } from "views/mod_page.slint";
+import { RestoreWindow } from "restore.slint";
 
 // Éléments exportés pour être utilisables depuis Rust.
-export { ModRow, ModButton, ModInput, ModPageField, ModPageButton, ModPageState, Theme, PaletteInfo, TrackRow, PlaylistRow, LyricLine, EqBandRow, StatRow, Tile, LibraryState, AlbumsState, ContextState, EditState, HomeState, PlayerState, PlaylistState, LyricsState, EqState, VizState, StatsState, DayBar, SettingsState, SearchState, SearchHit, MiniWindow }
+export { ModRow, ModButton, ModInput, ModPageField, ModPageButton, ModPageState, Theme, PaletteInfo, TrackRow, PlaylistRow, LyricLine, EqBandRow, StatRow, Tile, LibraryState, AlbumsState, ContextState, EditState, HomeState, PlayerState, PlaylistState, LyricsState, EqState, VizState, StatsState, DayBar, SettingsState, SearchState, SearchHit, MiniWindow, RestoreWindow }
 
 export component MainWindow inherits Window {
     title: "Spodeeze";

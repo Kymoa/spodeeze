@@ -3,6 +3,7 @@
 
 mod app;
 mod audio;
+mod backup;
 mod database;
 mod library;
 mod lyrics;

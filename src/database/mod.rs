@@ -10,6 +10,18 @@ use std::path::Path;
 
 pub type DbResult<T> = rusqlite::Result<T>;
 
+/// Réglage posé quand l'utilisateur retire lui-même son dernier dossier.
+pub const EMPTIED_BY_USER: &str = "emptied_by_user";
+
+/// Un morceau et sa copie de sécurité.
+pub struct TrackCopy {
+    pub id: i64,
+    pub path: String,
+    pub copy: Option<String>,
+    pub size: Option<i64>,
+    pub mtime: Option<i64>,
+}
+
 pub struct Database {
     conn: Connection,
 }
@@ -162,6 +174,7 @@ impl Database {
     pub fn add_folder(&self, path: &str) -> DbResult<()> {
         self.conn
             .execute("INSERT OR IGNORE INTO watched_folders(path) VALUES (?1)", [path])?;
+        self.conn.execute("DELETE FROM settings WHERE key = ?1", [EMPTIED_BY_USER])?;
         Ok(())
     }
 
@@ -171,20 +184,86 @@ impl Database {
         rows.collect()
     }
 
-    /// Retire un dossier surveillé et ses morceaux DE LA BIBLIOTHÈQUE.
-    /// Les fichiers musicaux sur le disque ne sont jamais touchés.
+    /// Morceaux que seul ce dossier surveillé couvre : ceux qu'un autre dossier surveillé (parent
+    /// ou imbriqué) contient aussi n'en font pas partie.
+    pub fn tracks_only_in_folder(&self, path: &str) -> DbResult<Vec<i64>> {
+        let prefix = |folder: &str| {
+            format!("{}{}", folder.trim_end_matches(['\\', '/']), std::path::MAIN_SEPARATOR)
+        };
+        let removed = prefix(path);
+        let kept: Vec<String> =
+            self.folders()?.iter().filter(|f| f.as_str() != path).map(|f| prefix(f)).collect();
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, path FROM tracks WHERE substr(path, 1, length(?1)) = ?1")?;
+        let rows: Vec<(i64, String)> = stmt
+            .query_map([removed], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<DbResult<_>>()?;
+        Ok(rows
+            .into_iter()
+            .filter(|(_, p)| !kept.iter().any(|k| p.starts_with(k.as_str())))
+            .map(|(id, _)| id)
+            .collect())
+    }
+
+    /// Retire un dossier surveillé et les morceaux que lui seul couvre DE LA BIBLIOTHÈQUE.
+    /// Les fichiers (les originaux comme les copies de sécurité) ne sont jamais touchés.
     pub fn remove_folder(&self, path: &str) -> DbResult<()> {
-        self.conn
-            .execute("DELETE FROM watched_folders WHERE path = ?1", [path])?;
-        let prefix = format!(
-            "{}{}",
-            path.trim_end_matches(['\\', '/']),
-            std::path::MAIN_SEPARATOR
-        );
+        let ids = self.tracks_only_in_folder(path)?;
+        let tx = self.conn.unchecked_transaction()?;
+        tx.execute("DELETE FROM watched_folders WHERE path = ?1", [path])?;
+        for id in ids {
+            tx.execute("DELETE FROM tracks WHERE id = ?1", [id])?;
+        }
+        tx.commit()?;
+        // Bibliothèque vidée volontairement : ne pas proposer de restauration au prochain démarrage.
+        if self.track_count()? == 0 {
+            self.set_setting(EMPTIED_BY_USER, "1")?;
+        }
+        Ok(())
+    }
+
+    // ---- Copies de sécurité --------------------------------------------------------------
+
+    pub fn track_count(&self) -> DbResult<i64> {
+        self.conn.query_row("SELECT COUNT(*) FROM tracks", [], |r| r.get(0))
+    }
+
+    /// Nombre de modifications faites par cette connexion depuis son ouverture.
+    pub fn change_count(&self) -> DbResult<i64> {
+        self.conn.query_row("SELECT total_changes()", [], |r| r.get(0))
+    }
+
+    pub fn copies(&self) -> DbResult<Vec<TrackCopy>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, path, copy_path, copy_size, copy_mtime FROM tracks ORDER BY id")?;
+        let rows = stmt.query_map([], |r| {
+            Ok(TrackCopy { id: r.get(0)?, path: r.get(1)?, copy: r.get(2)?, size: r.get(3)?, mtime: r.get(4)? })
+        })?;
+        rows.collect()
+    }
+
+    pub fn set_copy(&self, id: i64, copy: &str, size: i64, mtime: i64) -> DbResult<()> {
         self.conn.execute(
-            "DELETE FROM tracks WHERE substr(path, 1, length(?1)) = ?1",
-            [prefix],
+            "UPDATE tracks SET copy_path = ?1, copy_size = ?2, copy_mtime = ?3 WHERE id = ?4",
+            params![copy, size, mtime, id],
         )?;
+        Ok(())
+    }
+
+    /// Copie de sécurité d'un morceau (chemin relatif au dossier de sauvegarde).
+    pub fn copy_of(&self, id: i64) -> DbResult<Option<String>> {
+        self.conn
+            .query_row("SELECT copy_path FROM tracks WHERE id = ?1", [id], |r| r.get(0))
+            .optional()
+            .map(Option::flatten)
+    }
+
+    /// Le fichier d'un morceau a été déplacé ou renommé : même ligne, donc favori, playlists,
+    /// historique, titre corrigé et pochette sont conservés.
+    pub fn move_track(&self, old: &str, new: &str) -> DbResult<()> {
+        self.conn.execute("UPDATE tracks SET path = ?1 WHERE path = ?2", params![new, old])?;
         Ok(())
     }
 
@@ -684,6 +763,24 @@ mod tests {
         let restants = db.tracks().unwrap();
         assert_eq!(restants.len(), 1);
         assert_eq!(restants[0].title, "B");
+    }
+
+    #[test]
+    fn retrait_d_un_dossier_garde_ce_qu_un_autre_dossier_couvre() {
+        let sep = std::path::MAIN_SEPARATOR;
+        let parent = format!("base{sep}Musique");
+        let enfant = format!("{parent}{sep}Anime");
+        for (retire, restants) in [(&parent, "dedans"), (&enfant, "dedans+dehors")] {
+            let db = Database::open_in_memory().unwrap();
+            db.upsert_track(&sample(&format!("{parent}{sep}a.mp3"), "dehors")).unwrap();
+            db.upsert_track(&sample(&format!("{enfant}{sep}b.mp3"), "dedans")).unwrap();
+            db.add_folder(&parent).unwrap();
+            db.add_folder(&enfant).unwrap();
+            db.remove_folder(retire).unwrap();
+            let mut titres: Vec<String> = db.tracks().unwrap().into_iter().map(|t| t.title).collect();
+            titres.sort();
+            assert_eq!(titres.join("+"), restants);
+        }
     }
 
     #[test]

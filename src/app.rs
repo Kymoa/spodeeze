@@ -11,6 +11,7 @@ use crate::audio::eq::{self, EqShared};
 use crate::audio::queue::{Queue, RepeatMode};
 use crate::audio::tap::SampleTap;
 use crate::audio::{self, AudioCommand, AudioEvent, AudioHandle};
+use crate::backup::{self, AutoBackup};
 use crate::database::{Database, DbResult};
 use crate::library::scanner::{self, ScanEvent};
 use crate::library::search::{self, Filters};
@@ -264,6 +265,9 @@ struct Ctx {
     db: Rc<Database>,
     db_path: PathBuf,
     cover_dir: PathBuf,
+    /// Dossier des copies de sécurité (absent si la base n'est pas utilisable).
+    backup_dir: Option<PathBuf>,
+    auto_backup: RefCell<Option<AutoBackup>>,
     tx: mpsc::Sender<ScanEvent>,
     scanning: Cell<bool>,
     state: RefCell<State>,
@@ -407,7 +411,10 @@ impl Ctx {
     fn reload(&self) {
         let Some(ui) = self.ui.upgrade() else { return };
         match self.db.tracks() {
-            Ok(t) => self.state.borrow_mut().all = t,
+            Ok(mut t) => {
+                self.use_copies_where_needed(&mut t);
+                self.state.borrow_mut().all = t;
+            }
             Err(e) => ui.set_library_status(format!("Lecture de la bibliothèque impossible : {e}").into()),
         }
         match self.db.folders() {
@@ -551,6 +558,47 @@ impl Ctx {
         ui.set_library_count(count.into());
     }
 
+    /// Met la sauvegarde à jour en tâche de fond si quelque chose a changé.
+    fn tick_backup(&self) {
+        let changes = self.db.change_count().unwrap_or(0);
+        let error = self.auto_backup.borrow_mut().as_mut().and_then(|b| b.tick(changes));
+        if let Some(e) = error {
+            self.toast(&e);
+            if let Some(ui) = self.ui.upgrade() {
+                ui.set_library_status(e.into());
+            }
+        }
+    }
+
+    /// Retire un dossier surveillé après confirmation ; aucun fichier n'est supprimé.
+    fn confirm_remove_folder(&self, index: usize) {
+        // Une analyse en cours connaît encore ce dossier et remettrait ses morceaux.
+        if self.scanning.get() {
+            self.toast("Attendez la fin de l'analyse pour retirer un dossier.");
+            return;
+        }
+        let Ok(folders) = self.db.folders() else { return };
+        let Some(folder) = folders.get(index) else { return };
+        let count = self.db.tracks_only_in_folder(folder).map(|v| v.len()).unwrap_or(0);
+        let answer = rfd::MessageDialog::new()
+            .set_title("Retirer ce dossier ?")
+            .set_description(format!(
+                "{folder}\n\n{count} morceau(x) sortiront de la bibliothèque, avec leurs favoris, places \
+                 dans les playlists et historique. Aucun fichier n'est supprimé."
+            ))
+            .set_buttons(rfd::MessageButtons::YesNo)
+            .show();
+        if answer != rfd::MessageDialogResult::Yes {
+            return;
+        }
+        if let Err(e) = self.db.remove_folder(folder) {
+            if let Some(ui) = self.ui.upgrade() {
+                ui.set_library_status(format!("Retrait impossible : {e}").into());
+            }
+        }
+        self.reload();
+    }
+
     fn start_scan(&self) {
         self.start_scan_with(false);
     }
@@ -574,6 +622,7 @@ impl Ctx {
         }
         self.scanning.set(true);
         ui.set_scanning(true);
+        let backup_dir = self.backup_dir.clone();
         ui.set_library_status("Analyse en cours…".into());
 
         let tx = self.tx.clone();
@@ -581,7 +630,7 @@ impl Ctx {
         let cover_dir = self.cover_dir.clone();
         std::thread::spawn(move || {
             let event = match Database::open(&db_path) {
-                Ok(db) => match scanner::scan_folders(&db, &folders, &cover_dir, force, |n| {
+                Ok(db) => match scanner::scan_folders(&db, &folders, &cover_dir, backup_dir.as_deref(), force, |n| {
                     let _ = tx.send(ScanEvent::Progress(n));
                 }) {
                     Ok(report) => ScanEvent::Done(report),
@@ -606,6 +655,9 @@ impl Ctx {
                     "Analyse terminée : {} nouveaux ou modifiés, {} inchangés, {} retirés",
                     r.added_or_updated, r.unchanged, r.removed
                 );
+                if r.moved > 0 {
+                    msg.push_str(&format!(", {} déplacés ou renommés retrouvés", r.moved));
+                }
                 if let Some(first) = r.errors.first() {
                     msg.push_str(&format!(" · {} erreur(s), par ex. : {first}", r.errors.len()));
                 }
@@ -617,6 +669,10 @@ impl Ctx {
                     self.toast(&format!("Bibliothèque mise à jour : {} morceau(x) ajouté(s) ou modifié(s)", r.added_or_updated));
                 }
                 self.reload();
+                if let Some(b) = self.auto_backup.borrow_mut().as_mut() {
+                    b.mark_dirty();
+                }
+                self.tick_backup();
             }
             ScanEvent::Failed(e) => {
                 self.scanning.set(false);
@@ -627,11 +683,60 @@ impl Ctx {
     }
 }
 
+// ---- Restauration au démarrage -----------------------------------------------------------
+
+/// Bibliothèque vide mais sauvegarde présente (réinstallation) : propose de la reprendre. Rien
+/// n'est restauré sans ce choix. `false` : fenêtre fermée sans choisir, on quitte sans rien changer.
+fn offer_restore(data_dir: &Path, backup_dir: &Path) -> Result<bool, slint::PlatformError> {
+    if !backup::library_is_empty(data_dir) {
+        return Ok(true);
+    }
+    let Some(found) = backup::find(backup_dir) else { return Ok(true) };
+    let window = RestoreWindow::new()?;
+    window.set_tracks(found.tracks as i32);
+    window.set_folder(backup_dir.to_string_lossy().as_ref().into());
+    let chosen = Rc::new(Cell::new(false));
+    let finish = {
+        let (weak, chosen) = (window.as_weak(), chosen.clone());
+        move |result: Result<(), String>| {
+            let Some(window) = weak.upgrade() else { return };
+            match result {
+                Ok(()) => {
+                    chosen.set(true);
+                    let _ = window.hide();
+                    let _ = slint::quit_event_loop();
+                }
+                Err(e) => window.set_error(e.into()),
+            }
+        }
+    };
+    window.on_restore({
+        let (finish, data, db) = (finish.clone(), data_dir.to_path_buf(), found.db);
+        move || finish(paths::install_database(&db, &data))
+    });
+    window.on_start_fresh({
+        let dir = backup_dir.to_path_buf();
+        move || finish(backup::set_aside(&dir))
+    });
+    window.run()?;
+    Ok(chosen.get())
+}
+
 // ---- Lecture ---------------------------------------------------------------------------------
 
 impl Ctx {
     fn track_by_id(&self, id: i64) -> Option<Track> {
-        self.state.borrow().all.iter().find(|t| t.id == id).cloned()
+        let mut track = self.state.borrow().all.iter().find(|t| t.id == id).cloned()?;
+        // L'original a pu disparaître depuis la dernière lecture de la base.
+        self.use_copies_where_needed(std::slice::from_mut(&mut track));
+        Some(track)
+    }
+
+    /// Fichier d'origine introuvable : le morceau se lit depuis sa copie de sécurité.
+    fn use_copies_where_needed(&self, tracks: &mut [Track]) {
+        if let Some(dir) = &self.backup_dir {
+            backup::use_copies(&self.db, dir, tracks);
+        }
     }
 
     /// Met à jour la barre de lecture à partir de l'état de lecture.
@@ -918,19 +1023,27 @@ impl Ctx {
 
 pub fn run() -> Result<(), slint::PlatformError> {
     crate::update::cleanup();
-    let ui = MainWindow::new()?;
-    let mini = MiniWindow::new()?;
-
     let data_dir = paths::data_dir();
     let restore_result = paths::apply_pending_restore(&data_dir);
+    let backup_root = backup::root_dir(&data_dir);
+    if let Some(dir) = &backup_root {
+        if !offer_restore(&data_dir, dir)? {
+            return Ok(());
+        }
+    }
+
+    let ui = MainWindow::new()?;
+    let mini = MiniWindow::new()?;
     let db_path = data_dir.join("spodeeze.db");
     let cover_dir = data_dir.join("covers");
     let _ = std::fs::create_dir_all(&cover_dir);
 
     // Si la base est inaccessible, l'application reste utilisable (sans persistance).
+    let mut persistent = true;
     let db = match Database::open(&db_path) {
         Ok(db) => Rc::new(db),
         Err(e) => {
+            persistent = false;
             ui.set_library_status(
                 format!("Base de données inaccessible ({e}) : rien ne sera conservé.").into(),
             );
@@ -976,11 +1089,19 @@ pub fn run() -> Result<(), slint::PlatformError> {
         .unwrap_or(audio::DEFAULT_VOLUME);
     audio_handle.send(AudioCommand::SetVolume(initial_volume));
 
+    // Pas de sauvegarde avec la base de secours en mémoire.
+    let backup_dir = backup_root.filter(|_| persistent);
+    let auto_backup = backup_dir
+        .clone()
+        .map(|root| AutoBackup::new(db_path.clone(), cover_dir.clone(), root));
+
     let ctx = Rc::new(Ctx {
         ui: ui.as_weak(),
         db,
         db_path,
         cover_dir,
+        backup_dir,
+        auto_backup: RefCell::new(auto_backup),
         tx,
         scanning: Cell::new(false),
         state: RefCell::new(State::default()),
@@ -1135,16 +1256,8 @@ pub fn run() -> Result<(), slint::PlatformError> {
     ui.on_remove_folder({
         let ctx = ctx.clone();
         move |index| {
-            if let Ok(folders) = ctx.db.folders() {
-                if let Some(folder) = usize::try_from(index).ok().and_then(|i| folders.get(i)) {
-                    // Retire le dossier et ses morceaux de la bibliothèque ; aucun fichier supprimé.
-                    if let Err(e) = ctx.db.remove_folder(folder) {
-                        if let Some(ui) = ctx.ui.upgrade() {
-                            ui.set_library_status(format!("Retrait impossible : {e}").into());
-                        }
-                    }
-                    ctx.reload();
-                }
+            if let Ok(index) = usize::try_from(index) {
+                ctx.confirm_remove_folder(index);
             }
         }
     });
@@ -1672,6 +1785,10 @@ pub fn run() -> Result<(), slint::PlatformError> {
         }
     });
 
+    ss.set_backup_dir(
+        ctx.backup_dir.as_ref().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default().into(),
+    );
+
     // ---- Mini-lecteur ----
     mini.on_play_pause({
         let ctx = ctx.clone();
@@ -1763,6 +1880,12 @@ pub fn run() -> Result<(), slint::PlatformError> {
         }
     });
 
+    let backup_timer = slint::Timer::default();
+    backup_timer.start(slint::TimerMode::Repeated, Duration::from_secs(10), {
+        let ctx = ctx.clone();
+        move || ctx.tick_backup()
+    });
+
     // Visualiseur : ~30 images par seconde (le travail n'a lieu que sur sa page).
     let viz_timer = slint::Timer::default();
     viz_timer.start(slint::TimerMode::Repeated, Duration::from_millis(33), {
@@ -1791,6 +1914,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     }
     ctx.restore_session();
     ctx.start_scan(); // mise à jour incrémentale au démarrage
+    ctx.tick_backup();
 
     // Glisser-déposer sur la fenêtre (un seul fichier à la fois est traité par événement).
     {
@@ -1819,6 +1943,11 @@ pub fn run() -> Result<(), slint::PlatformError> {
 
     let result = ui.run();
     drop(media_timer);
+    drop(backup_timer);
+    ctx.finish_listen();
+    if let Some(b) = ctx.auto_backup.borrow_mut().as_mut() {
+        b.finish();
+    }
     crate::update::restart_if_updated();
     result
 }

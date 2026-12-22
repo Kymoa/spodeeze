@@ -71,6 +71,11 @@ pub const MIGRATIONS: &[&str] = &[
      -- Les morceaux déjà connus gardent la pochette qu'ils affichent aujourd'hui (celle de leur album).
      UPDATE tracks SET cover_path = (SELECT cover_path FROM albums WHERE albums.id = tracks.album_id),
                        cover_edited = 1;",
+    // v5 : copie de sécurité de chaque morceau (chemin relatif au dossier de sauvegarde) et état
+    // du fichier d'origine au moment de la copie
+    "ALTER TABLE tracks ADD COLUMN copy_path TEXT;
+     ALTER TABLE tracks ADD COLUMN copy_size INTEGER;
+     ALTER TABLE tracks ADD COLUMN copy_mtime INTEGER;",
 ];
 
 /// Applique les migrations manquantes, chacune dans sa transaction.

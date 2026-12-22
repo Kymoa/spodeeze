@@ -652,6 +652,18 @@ export component SettingsView inherits Rectangle {
                         color: Theme.text;
                         wrap: word-wrap;
                     }
+                    if SettingsState.backup-dir != "" : Text {
+                        text: "Sauvegarde automatique (bibliothèque, pochettes et une copie de vos musiques), à garder même si vous désinstallez Spodeeze :";
+                        font-size: 13px;
+                        color: Theme.text-muted;
+                        wrap: word-wrap;
+                    }
+                    if SettingsState.backup-dir != "" : Text {
+                        text: SettingsState.backup-dir;
+                        font-size: 12px;
+                        color: Theme.text;
+                        wrap: word-wrap;
+                    }
                     HorizontalLayout {
                         alignment: start;
                         spacing: 10px;
