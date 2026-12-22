@@ -72,6 +72,18 @@ pub fn chemin_libre(dir: &Path, nom: &str, ext: &str) -> PathBuf {
     }
 }
 
+/// Vrai si `src` désigne un fichier déjà dans la bibliothèque (un mod n'a pas le droit d'y toucher).
+pub fn deja_present<'a>(src: &Path, bibliotheque: impl Iterator<Item = &'a str>) -> bool {
+    let nom = |p: &Path| p.file_name().map(|n| n.to_string_lossy().to_lowercase());
+    let Ok(cible) = src.canonicalize() else { return false };
+    let attendu = nom(&cible);
+    // Seuls les fichiers de même nom sont résolus : rapide même avec une grosse bibliothèque.
+    bibliotheque
+        .map(Path::new)
+        .filter(|p| nom(p) == attendu)
+        .any(|p| p.canonicalize().map(|p| p == cible).unwrap_or(false))
+}
+
 /// Écrit les tags puis renomme le fichier dans son dossier. Retourne le nouveau chemin.
 pub fn importer(src: &Path, t: &TrackTags) -> Result<PathBuf, String> {
     write_tags(src, t)?;
@@ -97,6 +109,18 @@ mod tests {
         assert_eq!(nom_fichier("", "", "video-brute"), "video-brute");
         assert_eq!(nom_fichier("A/B", "C:D?", "x"), "A_B - C_D_");
         assert_eq!(nom_fichier("", "", ""), "Sans titre");
+    }
+
+    #[test]
+    fn fichier_de_la_bibliotheque_protege() {
+        let d = std::env::temp_dir().join(format!("spodeeze-present-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("sous")).unwrap();
+        std::fs::write(d.join("a.m4a"), b"").unwrap();
+        std::fs::write(d.join("neuf.m4a"), b"").unwrap();
+        let connu = d.join("a.m4a").to_string_lossy().into_owned();
+        assert!(deja_present(&d.join("sous").join("..").join("a.m4a"), [connu.as_str()].into_iter()));
+        assert!(!deja_present(&d.join("neuf.m4a"), [connu.as_str()].into_iter()));
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

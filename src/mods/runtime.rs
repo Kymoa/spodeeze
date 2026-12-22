@@ -107,6 +107,8 @@ pub struct ModRowInfo {
     pub description: String,
     pub enabled: bool,
     pub error: String,
+    /// Le mod demande la permission de lancer des programmes.
+    pub exec: bool,
 }
 
 pub struct ButtonInfo {
@@ -606,7 +608,8 @@ impl ModManager {
     /// (Re)charge les mods du dossier : fichiers `.rhai` (mod simple) et dossiers contenant un
     /// `mod.rhai` (mod-dossier, qui peut embarquer ses propres programmes). L'identifiant d'un mod
     /// est le nom du fichier ou du dossier. `get` lit un réglage de l'application
-    /// (`mod_enabled:<id>` = "1" pour activé, `mod_store:<id>` = stockage du mod).
+    /// (`mod_enabled:<id>` = "1" pour activé, `mod_exec_ok:<id>` = "1" si l'utilisateur a accepté
+    /// qu'il lance des programmes, `mod_store:<id>` = stockage du mod).
     pub fn load_dir(&mut self, dir: &Path, get: &dyn Fn(&str) -> Option<String>) {
         let mut entries: Vec<PathBuf> = std::fs::read_dir(dir)
             .map(|rd| rd.filter_map(|e| e.ok()).map(|e| e.path()).collect())
@@ -629,7 +632,12 @@ impl ModManager {
             .map(|(entry, root, id)| {
                 let enabled = get(&format!("mod_enabled:{id}")).map(|v| v == "1").unwrap_or(false);
                 let store = get(&format!("mod_store:{id}")).unwrap_or_default();
-                LoadedMod::load(entry, root.as_deref(), id.clone(), enabled, &store, &self.proc_tx)
+                let mut m = LoadedMod::load(entry, root.as_deref(), id.clone(), enabled, &store, &self.proc_tx);
+                // Un mod qui lance des programmes sans accord (ou qui vient de le demander) reste éteint.
+                if m.meta.exec && get(&format!("mod_exec_ok:{id}")).as_deref() != Some("1") {
+                    m.enabled = false;
+                }
+                m
             })
             .collect();
     }
@@ -715,6 +723,7 @@ impl ModManager {
                 },
                 enabled: m.enabled,
                 error: m.error.clone().unwrap_or_default(),
+                exec: m.meta.exec,
             })
             .collect()
     }
@@ -909,7 +918,7 @@ mod tests {
     }
 
     fn actifs(k: &str) -> Option<String> {
-        k.starts_with("mod_enabled:").then(|| "1".to_string())
+        (k.starts_with("mod_enabled:") || k.starts_with("mod_exec_ok:")).then(|| "1".to_string())
     }
 
     fn piste() -> TrackInfo {
@@ -985,7 +994,7 @@ mod tests_dossier {
     use super::*;
 
     fn actifs(k: &str) -> Option<String> {
-        k.starts_with("mod_enabled:").then(|| "1".to_string())
+        (k.starts_with("mod_enabled:") || k.starts_with("mod_exec_ok:")).then(|| "1".to_string())
     }
 
     fn racine(nom: &str) -> PathBuf {
@@ -1288,7 +1297,7 @@ fn lancer() {{
         let fichier = lib.join("Titre.m4a");
         std::fs::write(&fichier, b"").unwrap();
         let mut m = ModManager::new();
-        m.load_dir(&d, &|k: &str| k.starts_with("mod_enabled:yt-dlp").then(|| "1".to_string()));
+        m.load_dir(&d, &|k: &str| (k.starts_with("mod_enabled:yt-dlp") || k.starts_with("mod_exec_ok:yt-dlp")).then(|| "1".to_string()));
         m.dispatch(&ModEvent::Start);
         let info = m.page_info().expect("page");
         let index_dossier = info.fields.iter().position(|f| f.folder).expect("champ dossier");
@@ -1359,7 +1368,7 @@ mod tests_player_menu {
         )
         .unwrap();
         let mut m = ModManager::new();
-        m.load_dir(&dir, &|k: &str| k.starts_with("mod_enabled:").then(|| "1".to_string()));
+        m.load_dir(&dir, &|k: &str| (k.starts_with("mod_enabled:") || k.starts_with("mod_exec_ok:")).then(|| "1".to_string()));
         m.dispatch(&ModEvent::Start);
         let menus = m.player_menus();
         assert_eq!(menus[0].options, vec!["1x", "x2", "x3"]);

@@ -506,6 +506,7 @@ impl Database {
     pub fn prepare_restored(&self, cover_dir: &Path) -> DbResult<()> {
         let tx = self.conn.unchecked_transaction()?;
         tx.execute("DELETE FROM settings WHERE substr(key, 1, 12) = 'mod_enabled:'", [])?;
+        tx.execute("DELETE FROM settings WHERE substr(key, 1, 12) = 'mod_exec_ok:'", [])?;
         for table in ["tracks", "albums"] {
             let rows: Vec<(i64, String)> = tx
                 .prepare(&format!("SELECT id, cover_path FROM {table} WHERE cover_path <> ''"))?

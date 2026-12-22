@@ -6,4 +6,4 @@ mod process;
 mod runtime;
 pub mod samples;
 
-pub use runtime::{ModAction, ModEvent, ModManager, ModOutput, TrackInfo};
+pub use runtime::{ModAction, ModEvent, ModManager, ModOutput, ModRowInfo, TrackInfo};

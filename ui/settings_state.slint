@@ -28,6 +28,7 @@ export global SettingsState {
     callback mod-input-submitted(int, string);
     callback mods-open-folder();
     callback mods-reload();
+    callback mods-install-dropped(string);
     callback mods-install();
     // Mode développeur : créer des mods et les exporter en paquet .spmod
     in-out property <bool> dev-mode: false;

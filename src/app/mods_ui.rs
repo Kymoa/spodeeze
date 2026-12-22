@@ -21,19 +21,37 @@ impl Ctx {
     /// Premier chargement (au démarrage) : crée le dossier avec les exemples si besoin.
     pub(super) fn mods_load(&self) {
         mods::samples::ensure_dir(&self.mods_dir);
+        self.mods_keep_approved();
         self.mods_reload();
+    }
+
+    /// Une seule fois, au passage à la version qui demande confirmation : les mods déjà activés
+    /// gardent leur autorisation.
+    fn mods_keep_approved(&self) {
+        if self.db.get_setting("mods_confirm").ok().flatten().is_some() {
+            return;
+        }
+        let mut before = ModManager::new();
+        before.load_dir(&self.mods_dir, &|k: &str| match k.starts_with("mod_exec_ok:") {
+            true => Some("1".into()),
+            false => self.db.get_setting(k).ok().flatten(),
+        });
+        for r in before.rows().into_iter().filter(|r| r.enabled && r.exec) {
+            let _ = self.db.set_setting(&format!("mod_exec_ok:{}", r.file), "1");
+        }
+        let _ = self.db.set_setting("mods_confirm", "1");
     }
 
     pub(super) fn mods_reload(&self) {
         mods::samples::ensure_dir(&self.mods_dir);
-        // Paquets .spmod déposés dans le dossier : décompressés et activés tout de suite.
-        for id in mods::package::unpack_new(&self.mods_dir) {
-            let _ = self.db.set_setting(&format!("mod_enabled:{id}"), "1");
-            self.toast(&format!("Mod installé : {id}"));
-        }
+        // Paquets .spmod déposés dans le dossier : décompressés, jamais activés tout seuls.
+        let unpacked = mods::package::unpack_new(&self.mods_dir);
         {
             let get = |k: &str| self.db.get_setting(k).ok().flatten();
             self.mods.borrow_mut().load_dir(&self.mods_dir, &get);
+        }
+        for r in self.mods.borrow().rows().iter().filter(|r| !r.enabled && unpacked.contains(&r.file)) {
+            self.toast(&format!("Mod installé : {}. Activez-le dans Paramètres > Mods.", r.name));
         }
         self.mods_refresh_ui();
         self.mods_event(ModEvent::Start);
@@ -162,6 +180,11 @@ impl Ctx {
 
     /// Range une musique téléchargée (tags, nom, dossier) puis relance l'analyse de la bibliothèque.
     fn mods_add_track(&self, path: &str, title: &str, artist: &str, album: &str, cover: &str) {
+        let library = self.db.tracks().unwrap_or_default();
+        if crate::library::tags::deja_present(Path::new(path), library.iter().map(|t| t.path.as_str())) {
+            self.toast("Refusé : ce fichier est déjà dans votre bibliothèque, un mod ne peut pas le modifier.");
+            return;
+        }
         let cover_path = (!cover.is_empty()).then(|| PathBuf::from(cover));
         let tags = crate::library::tags::TrackTags { title, artist, album, cover: cover_path.as_deref() };
         match crate::library::tags::importer(&PathBuf::from(path), &tags) {
@@ -332,9 +355,19 @@ impl Ctx {
     }
 
     fn mods_toggle(&self, index: usize) {
-        let info = self.mods.borrow().rows().into_iter().nth(index).map(|r| (r.file, r.enabled));
-        let Some((file, enabled)) = info else { return };
-        let now_enabled = !enabled;
+        let Some(row) = self.mods.borrow().rows().into_iter().nth(index) else { return };
+        let now_enabled = !row.enabled;
+        if now_enabled && row.exec {
+            let key = format!("mod_exec_ok:{}", row.file);
+            if self.db.get_setting(&key).ok().flatten().as_deref() != Some("1") {
+                if !confirm_mod(&row) {
+                    self.mods_refresh_ui();
+                    return;
+                }
+                let _ = self.db.set_setting(&key, "1");
+            }
+        }
+        let file = row.file;
         let _ = self.db.set_setting(&format!("mod_enabled:{file}"), if now_enabled { "1" } else { "0" });
         let out = self.mods.borrow_mut().set_enabled(index, now_enabled);
         self.mods_apply(out);
@@ -375,10 +408,19 @@ impl Ctx {
     fn mods_install_path(&self, path: &std::path::Path) {
         match mods::samples::install(path, &self.mods_dir) {
             Ok(file) => {
-                // Installation explicite : le mod est activé tout de suite.
-                let _ = self.db.set_setting(&format!("mod_enabled:{file}"), "1");
+                // Le contenu a changé : l'ancien accord ne vaut plus, on redemande.
+                let _ = self.db.set_setting(&format!("mod_enabled:{file}"), "0");
+                let _ = self.db.set_setting(&format!("mod_exec_ok:{file}"), "0");
                 self.mods_reload();
-                self.toast(&format!("Mod installé : {file}"));
+                let row = self.mods.borrow().rows().into_iter().enumerate().find(|(_, r)| r.file == file);
+                let Some((index, row)) = row else { return };
+                if confirm_mod(&row) {
+                    let _ = self.db.set_setting(&format!("mod_exec_ok:{file}"), "1");
+                    self.mods_toggle(index);
+                    self.toast(&format!("Mod activé : {}", row.name));
+                } else {
+                    self.toast(&format!("Mod installé mais désactivé : {}", row.name));
+                }
             }
             Err(e) => self.toast(&e),
         }
@@ -399,7 +441,15 @@ impl Ctx {
         }
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         match ext.as_str() {
-            "spmod" | "rhai" => self.mods_install_path(path),
+            "spmod" | "rhai" => {
+                // La question est posée après le dépôt, pas pendant.
+                let (weak, path) = (self.ui.clone(), path.to_path_buf());
+                slint::Timer::single_shot(Duration::ZERO, move || {
+                    if let Some(ui) = weak.upgrade() {
+                        ui.global::<SettingsState>().invoke_mods_install_dropped(path.to_string_lossy().as_ref().into());
+                    }
+                });
+            }
             _ => self.toast("Déposez un dossier de musique pour l'ajouter, ou un mod .spmod pour l'installer."),
         }
     }
@@ -474,6 +524,25 @@ impl Ctx {
     }
 }
 
+/// Demande l'accord de l'utilisateur, en disant ce que le mod pourra faire.
+fn confirm_mod(row: &mods::ModRowInfo) -> bool {
+    let power = if row.exec {
+        "ATTENTION : ce mod peut LANCER DES PROGRAMMES sur votre ordinateur, sans limite. \
+         N'acceptez que si vous faites confiance à la personne qui vous l'a donné."
+    } else {
+        "Ce mod peut commander la lecture, changer l'apparence et, avec un formulaire, \
+         ranger des musiques nouvellement téléchargées."
+    };
+    let author = if row.author.is_empty() { "inconnu" } else { row.author.as_str() };
+    rfd::MessageDialog::new()
+        .set_level(rfd::MessageLevel::Warning)
+        .set_title("Activer ce mod ?")
+        .set_description(format!("{} (auteur : {author})\n\n{power}", row.name))
+        .set_buttons(rfd::MessageButtons::YesNo)
+        .show()
+        == rfd::MessageDialogResult::Yes
+}
+
 /// Branche les modèles et les boutons des Paramètres > Mods.
 pub(super) fn wire(ctx: &Rc<Ctx>, ui: &MainWindow) {
     let ss = ui.global::<SettingsState>();
@@ -521,6 +590,10 @@ pub(super) fn wire(ctx: &Rc<Ctx>, ui: &MainWindow) {
         move |on| {
             let _ = ctx.db.set_setting("dev_mode", if on { "1" } else { "0" });
         }
+    });
+    ss.on_mods_install_dropped({
+        let ctx = ctx.clone();
+        move |path| ctx.mods_install_path(std::path::Path::new(path.as_str()))
     });
     ss.on_mods_install({
         let ctx = ctx.clone();

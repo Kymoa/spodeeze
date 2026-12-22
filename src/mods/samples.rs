@@ -95,7 +95,10 @@ mod tests {
         std::fs::create_dir_all(d.join("yt-dlp")).unwrap();
         std::fs::write(d.join("yt-dlp/mod.rhai"), script).unwrap();
         let mut m = ModManager::new();
+        // Sans accord explicite, un mod « exec » reste éteint.
         m.load_dir(&d, &|k: &str| k.starts_with("mod_enabled:yt-dlp").then(|| "1".to_string()));
+        assert!(!m.rows().iter().any(|r| r.enabled));
+        m.load_dir(&d, &|k: &str| k.contains(":yt-dlp").then(|| "1".to_string()).filter(|_| !k.starts_with("mod_store")));
         let row = m.rows().into_iter().find(|r| r.file == "yt-dlp").expect("mod yt-dlp présent");
         assert!(row.error.is_empty(), "{}", row.error);
         assert!(row.description.starts_with("[Lance des programmes]"));
