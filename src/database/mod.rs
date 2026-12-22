@@ -407,11 +407,43 @@ impl Database {
     }
 
     /// Copie cohérente de toute la base (bibliothèque, playlists, favoris, statistiques, réglages)
-    /// dans un fichier. Le fichier de destination est remplacé s'il existe.
-    pub fn backup_to(&self, dest: &Path) -> DbResult<()> {
-        let _ = std::fs::remove_file(dest);
-        let dest = dest.to_string_lossy().replace('\'', "''");
-        self.conn.execute_batch(&format!("VACUUM INTO '{dest}'"))
+    /// dans un fichier. La copie est écrite à côté puis renommée : un échec ne détruit jamais
+    /// le fichier de destination déjà présent.
+    pub fn backup_to(&self, dest: &Path) -> Result<(), String> {
+        let tmp = crate::paths::temp_path(dest);
+        let _ = std::fs::remove_file(&tmp); // reste éventuel d'un essai précédent
+        let sql = tmp.to_string_lossy().replace('\'', "''");
+        self.conn
+            .execute_batch(&format!("VACUUM INTO '{sql}'"))
+            .map_err(|e| e.to_string())
+            .and_then(|()| std::fs::rename(&tmp, dest).map_err(|e| e.to_string()))
+            .inspect_err(|_| {
+                let _ = std::fs::remove_file(&tmp);
+            })
+    }
+
+    /// Adapte une base qu'on vient de restaurer : les pochettes sont désormais dans `cover_dir`
+    /// et aucun mod n'est réactivé tout seul.
+    pub fn prepare_restored(&self, cover_dir: &Path) -> DbResult<()> {
+        let tx = self.conn.unchecked_transaction()?;
+        tx.execute("DELETE FROM settings WHERE substr(key, 1, 12) = 'mod_enabled:'", [])?;
+        for table in ["tracks", "albums"] {
+            let rows: Vec<(i64, String)> = tx
+                .prepare(&format!("SELECT id, cover_path FROM {table} WHERE cover_path <> ''"))?
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+                .collect::<DbResult<_>>()?;
+            for (id, old) in rows {
+                let Some(name) = old.rsplit(['\\', '/']).next() else { continue };
+                let new = cover_dir.join(name).to_string_lossy().into_owned();
+                tx.execute(
+                    &format!("UPDATE {table} SET cover_path = ?1 WHERE id = ?2"),
+                    params![new, id],
+                )?;
+            }
+        }
+        tx.commit()?;
+        // Un seul fichier : rien ne doit rester dans un journal à côté de la copie.
+        self.conn.execute_batch("PRAGMA journal_mode = DELETE")
     }
 
     /// Vérifie qu'un fichier est bien une sauvegarde de Spodeeze (base SQLite avec nos tables).
@@ -579,6 +611,11 @@ mod tests {
         db.backup_to(&dest).unwrap();
         // Une deuxième sauvegarde au même endroit remplace la première.
         db.backup_to(&dest).unwrap();
+        assert!(Database::is_valid_backup(&dest));
+        // Une sauvegarde qui échoue laisse l'ancienne intacte.
+        db.begin().unwrap(); // VACUUM est impossible dans une transaction
+        assert!(db.backup_to(&dest).is_err());
+        db.commit().unwrap();
         assert!(Database::is_valid_backup(&dest));
         let restored = Database::open(&dest).unwrap();
         assert_eq!(restored.get_setting("palette").unwrap().as_deref(), Some("3"));

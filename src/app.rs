@@ -922,7 +922,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     let mini = MiniWindow::new()?;
 
     let data_dir = paths::data_dir();
-    paths::apply_pending_restore(&data_dir);
+    let restore_result = paths::apply_pending_restore(&data_dir);
     let db_path = data_dir.join("spodeeze.db");
     let cover_dir = data_dir.join("covers");
     let _ = std::fs::create_dir_all(&cover_dir);
@@ -1612,8 +1612,12 @@ pub fn run() -> Result<(), slint::PlatformError> {
                 ctx.toast("Ce fichier n'est pas une sauvegarde Spodeeze.");
                 return;
             }
-            match std::fs::copy(&src, dir.join(paths::PENDING_RESTORE)) {
-                Ok(_) => ctx.toast("Sauvegarde prête : fermez puis rouvrez Spodeeze pour la restaurer."),
+            // Si la sauvegarde a ses pochettes à côté d'elle, elles sont reprises aussi.
+            if let Some(covers) = src.parent().map(|d| d.join("covers")) {
+                let _ = paths::copy_missing_files(&covers, &dir.join("covers"));
+            }
+            match paths::copy_atomic(&src, &dir.join(paths::PENDING_RESTORE)) {
+                Ok(()) => ctx.toast("Sauvegarde prête : fermez puis rouvrez Spodeeze pour la restaurer."),
                 Err(e) => ctx.toast(&format!("Restauration impossible : {e}")),
             }
         }
@@ -1765,6 +1769,12 @@ pub fn run() -> Result<(), slint::PlatformError> {
         let ctx = ctx.clone();
         move || ctx.tick_visualizer()
     });
+
+    match restore_result {
+        Ok(true) => ctx.toast("Sauvegarde restaurée. Les mods sont à réactiver dans les Paramètres."),
+        Ok(false) => {}
+        Err(e) => ctx.toast(&e),
+    }
 
     mods_ui::wire(&ctx, &ui);
     mods_ui::wire_player(&ctx, &ui);
