@@ -80,9 +80,11 @@ fn fade_factor(pos: Duration, duration: Option<Duration>, fade_secs: f32) -> f32
         return 1.0;
     }
     let fade_in = (pos.as_secs_f32() / fade_secs).clamp(0.0, 1.0);
+    // Durée inconnue (0) : pas de fondu de fin. La durée est arrondie à la seconde inférieure :
+    // on ajoute une seconde pour ne pas couper la toute fin du morceau.
     let fade_out = match duration {
-        Some(d) => ((d.as_secs_f32() - pos.as_secs_f32()) / fade_secs).clamp(0.0, 1.0),
-        None => 1.0,
+        Some(d) if !d.is_zero() => ((d.as_secs_f32() + 1.0 - pos.as_secs_f32()) / fade_secs).clamp(0.0, 1.0),
+        _ => 1.0,
     };
     fade_in.min(fade_out)
 }

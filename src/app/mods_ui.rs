@@ -42,7 +42,15 @@ impl Ctx {
         let _ = self.db.set_setting("mods_confirm", "1");
     }
 
+    /// Remet la couleur choisie par l'utilisateur si un mod l'avait remplacée.
+    fn mods_restore_accent(&self) {
+        if let (true, Some(ui), Some(mini)) = (self.mod_accent.take(), self.ui.upgrade(), self.mini.upgrade()) {
+            restore_accent(&ui, &mini, &self.db);
+        }
+    }
+
     pub(super) fn mods_reload(&self) {
+        self.mods_restore_accent();
         mods::samples::ensure_dir(&self.mods_dir);
         // Paquets .spmod déposés dans le dossier : décompressés, jamais activés tout seuls.
         let unpacked = mods::package::unpack_new(&self.mods_dir);
@@ -138,7 +146,10 @@ impl Ctx {
                     self.set_volume(v);
                 }
                 ModAction::ToggleFavorite => self.toggle_favorite_current(),
-                ModAction::Accent(r, g, b) => self.mods_set_accent(r, g, b),
+                ModAction::Accent(r, g, b) => {
+                    self.mod_accent.set(true);
+                    self.mods_set_accent(r, g, b)
+                }
                 ModAction::PickImage(index) => self.mods_pick_image(index),
                 ModAction::AddTrack { path, title, artist, album, cover } => {
                     self.mods_add_track(&path, &title, &artist, &album, &cover)
@@ -368,6 +379,9 @@ impl Ctx {
             }
         }
         let file = row.file;
+        if !now_enabled {
+            self.mods_restore_accent();
+        }
         let _ = self.db.set_setting(&format!("mod_enabled:{file}"), if now_enabled { "1" } else { "0" });
         let out = self.mods.borrow_mut().set_enabled(index, now_enabled);
         self.mods_apply(out);

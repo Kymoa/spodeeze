@@ -142,12 +142,19 @@ impl Queue {
 
     /// Insère un morceau juste après le morceau en cours.
     pub fn play_next(&mut self, id: i64) {
-        self.items.push(id);
-        let idx = self.items.len() - 1;
         match self.pos {
-            Some(p) => self.order.insert(p + 1, idx),
+            // Rangé aussi juste après dans la liste d'origine : la place reste si l'aléatoire change.
+            Some(p) => {
+                let at = self.order[p] + 1;
+                self.items.insert(at, id);
+                for i in self.order.iter_mut().filter(|i| **i >= at) {
+                    *i += 1;
+                }
+                self.order.insert(p + 1, at);
+            }
             None => {
-                self.order.push(idx);
+                self.items.push(id);
+                self.order.push(self.items.len() - 1);
                 self.pos = Some(self.order.len() - 1);
             }
         }
@@ -206,6 +213,17 @@ mod tests {
         let mut q = Queue::new();
         q.set((1..=n).collect(), start);
         q
+    }
+
+    #[test]
+    fn lire_ensuite_garde_sa_place_sans_aleatoire() {
+        let mut q = queue(5, 1);
+        q.set_shuffle(true);
+        q.play_next(9);
+        q.set_shuffle(false);
+        assert_eq!(q.current(), Some(2));
+        assert_eq!(q.next(true), Some(9));
+        assert_eq!(q.next(true), Some(3));
     }
 
     #[test]

@@ -4,6 +4,8 @@ import { TrackRow, ModButton, ModMenu } from "models.slint";
 export global PlayerState {
     in-out property <bool> has-track: false;
     in-out property <bool> playing: false;
+    /// Ligne du morceau en cours dans la liste de la bibliothèque (-1 : absent).
+    in-out property <int> playing-row: -1;
     in-out property <string> now-title;
     in-out property <string> now-artist;
     in-out property <image> now-cover;

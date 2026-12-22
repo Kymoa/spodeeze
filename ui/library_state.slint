@@ -3,6 +3,7 @@ import { Tile } from "models.slint";
 export global LibraryState {
     // 0 = liste de morceaux, 1 = grille d'albums
     in-out property <int> view-mode: 0;
+    in-out property <string> query;
     in-out property <[Tile]> albums;
     callback open-album(int);
     callback play-album(int);

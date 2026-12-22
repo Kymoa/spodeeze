@@ -91,7 +91,8 @@ pub fn importer(src: &Path, t: &TrackTags) -> Result<PathBuf, String> {
     let ext = src.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_else(|| "m4a".into());
     let stem = src.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let nom = nom_fichier(t.artist, t.title, &stem);
-    let dst = chemin_libre(dir, &nom, &ext);
+    // Déjà bien nommé : on le garde tel quel au lieu d'ajouter « (2) ».
+    let dst = if dir.join(format!("{nom}.{ext}")) == src { src.to_path_buf() } else { chemin_libre(dir, &nom, &ext) };
     if dst != src {
         std::fs::rename(src, &dst).map_err(|e| format!("Renommage impossible : {e}"))?;
     }

@@ -138,7 +138,7 @@ impl Ctx {
             return;
         };
         match scanner::import_cover(&path, &self.cover_dir) {
-            Ok(cover) => match self.db.set_album_cover(artist, album, &cover) {
+            Ok(cover) => match self.db.set_covers(&self.album_track_ids(artist, album), &cover) {
                 Ok(()) => {
                     self.reload();
                     self.toast("Pochette de l'album mise à jour");
@@ -272,15 +272,27 @@ impl Ctx {
         };
         let artist = fallback(&es.get_artist(), "Artiste inconnu");
         let album = fallback(&es.get_album(), "Album inconnu");
+        // La page de l'album ouvert doit suivre son nouveau nom.
+        let old = self.state.borrow().all.iter().find(|t| t.id == id).map(|t| (t.artist.clone(), t.album.clone()));
+        let follow = old.is_some()
+            && *self.album_open.borrow() == old
+            && (es.get_whole_album()
+                || old.as_ref().is_some_and(|(a, b)| self.album_track_ids(a, b).len() == 1));
         if let Err(e) = self.db.edit_track(id, &title, &artist, &album, es.get_whole_album()) {
             es.set_error(format!("Enregistrement impossible : {e}").into());
             return;
+        }
+        if follow {
+            *self.album_open.borrow_mut() = Some((artist.clone(), album.clone()));
         }
         let new_cover = self.edit_cover.borrow_mut().take();
         if let Some(cover) = new_cover {
             // « Tout l'album » : pochette commune ; sinon seulement ce morceau.
             let _ = if es.get_whole_album() {
-                self.db.set_album_cover(&artist, &album, &cover)
+                let tracks = self.db.tracks().unwrap_or_default();
+                let ids: Vec<i64> =
+                    tracks.iter().filter(|t| t.artist == artist && t.album == album).map(|t| t.id).collect();
+                self.db.set_covers(&ids, &cover)
             } else {
                 self.db.set_track_cover(id, &cover)
             };

@@ -53,6 +53,9 @@ impl Ctx {
             }
         }
         self.refresh_player_ui();
+        self.refresh_album_detail();
+        self.refresh_playlists();
+        self.refresh_home();
         self.toast(if new_value { "Ajouté aux favoris" } else { "Retiré des favoris" });
         self.mods_on_favorite(id, new_value);
     }
@@ -128,9 +131,16 @@ impl Ctx {
         if now >= deadline {
             self.sleep_until.set(None);
             self.sleep_minutes.set(None);
-            self.stop_playback();
+            // Pause et non arrêt : la position est gardée.
+            let playing = {
+                let p = self.play.borrow();
+                p.active && !p.paused
+            };
+            if playing {
+                self.toggle_play_pause();
+            }
             self.set_sleep_label("Veille : off");
-            self.set_message("Minuterie de veille : lecture arrêtée.");
+            self.set_message("Minuterie de veille : lecture en pause.");
         } else {
             let remaining_min = (deadline - now).as_secs().div_ceil(60);
             self.set_sleep_label(&format!("Veille : {remaining_min} min"));

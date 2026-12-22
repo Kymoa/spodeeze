@@ -28,12 +28,18 @@ export component PlaylistsView inherits Rectangle {
             SearchField {
                 placeholder: "Nom de la nouvelle playlist";
                 text <=> root.new-name;
+                accepted => {
+                    root.confirm-delete = false;
+                    PlaylistState.create(root.new-name);
+                    root.new-name = "";
+                }
             }
             IconButton {
                 primary: true;
                 icon: Icons.plus;
                 label: "Créer la playlist";
                 clicked => {
+                    root.confirm-delete = false;
                     PlaylistState.create(root.new-name);
                     root.new-name = "";
                 }
@@ -41,7 +47,10 @@ export component PlaylistsView inherits Rectangle {
             IconButton {
                 icon: Icons.arrow-down;
                 label: "Importer un .m3u";
-                clicked => { PlaylistState.import-m3u(); }
+                clicked => {
+                    root.confirm-delete = false;
+                    PlaylistState.import-m3u();
+                }
             }
             Text {
                 text: PlaylistState.message;
@@ -110,6 +119,7 @@ export component PlaylistsView inherits Rectangle {
                         horizontal-stretch: 1;
                         placeholder: "Nom de la playlist";
                         text <=> PlaylistState.rename-text;
+                        accepted => { PlaylistState.rename(PlaylistState.rename-text); }
                     }
                     IconButton {
                         size: 42px;

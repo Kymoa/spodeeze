@@ -78,16 +78,8 @@ fn apply_custom(ui: &MainWindow, mini: &MiniWindow, rgb: (u8, u8, u8)) {
     mini.global::<Theme>().set_accent(accent);
 }
 
-fn setup_theme(ui: &MainWindow, mini: &MiniWindow, db: Rc<Database>) {
-    let infos: Vec<PaletteInfo> = PALETTES
-        .iter()
-        .map(|p| PaletteInfo {
-            name: p.name.into(),
-            accent: slint::Color::from_rgb_u8(p.rgb.0, p.rgb.1, p.rgb.2),
-        })
-        .collect();
-    ui.global::<Theme>().set_palettes(ModelRc::new(VecModel::from(infos)));
-
+/// Applique la couleur enregistrée (palette ou couleur libre).
+fn restore_accent(ui: &MainWindow, mini: &MiniWindow, db: &Database) {
     // Palette sauvegardée lors d'une précédente session.
     let saved = db
         .get_setting("palette")
@@ -111,6 +103,19 @@ fn setup_theme(ui: &MainWindow, mini: &MiniWindow, db: Rc<Database>) {
         let t = ui.global::<Theme>();
         t.set_custom_color(t.get_accent());
     }
+}
+
+fn setup_theme(ui: &MainWindow, mini: &MiniWindow, db: Rc<Database>) {
+    let infos: Vec<PaletteInfo> = PALETTES
+        .iter()
+        .map(|p| PaletteInfo {
+            name: p.name.into(),
+            accent: slint::Color::from_rgb_u8(p.rgb.0, p.rgb.1, p.rgb.2),
+        })
+        .collect();
+    ui.global::<Theme>().set_palettes(ModelRc::new(VecModel::from(infos)));
+
+    restore_accent(ui, mini, &db);
     {
         let (weak, mini_weak) = (ui.as_weak(), mini.as_weak());
         ui.global::<Theme>().on_preview_custom(move |c| {
@@ -270,6 +275,10 @@ struct Ctx {
     auto_backup: RefCell<Option<AutoBackup>>,
     tx: mpsc::Sender<ScanEvent>,
     scanning: Cell<bool>,
+    /// Analyse redemandée pendant la précédente (`true` = tout ré-analyser).
+    scan_again: Cell<Option<bool>>,
+    /// Nombre de lectures lancées : sait si un mod a déjà changé de morceau.
+    starts: Cell<u64>,
     state: RefCell<State>,
     audio: AudioHandle,
     queue: RefCell<Queue>,
@@ -316,6 +325,8 @@ struct Ctx {
     mods_dir: PathBuf,
     mods_tick_at: Cell<Instant>,
     mods_depth: Cell<u8>,
+    /// Un mod a posé sa couleur d'accent.
+    mod_accent: Cell<bool>,
     toast_until: Cell<Option<Instant>>,
     /// Minuterie de veille : durée choisie, échéance et dernier libellé affiché.
     sleep_minutes: Cell<Option<u32>>,
@@ -492,6 +503,9 @@ impl Ctx {
             })
             .collect();
         let shown = rows.len();
+        let current = self.play.borrow().current.as_ref().map(|c| c.id);
+        let row = current.and_then(|id| displayed.iter().position(|d| *d == id));
+        ui.global::<PlayerState>().set_playing_row(row.map_or(-1, |r| r as i32));
         self.rows_model.set_vec(rows);
         {
             let mut queue = self.cover_pending.borrow_mut();
@@ -611,6 +625,7 @@ impl Ctx {
     fn start_scan_with(&self, force: bool) {
         let Some(ui) = self.ui.upgrade() else { return };
         if self.scanning.get() {
+            self.scan_again.set(Some(force || self.scan_again.get().unwrap_or(false)));
             return;
         }
         let folders = match self.db.folders() {
@@ -677,11 +692,17 @@ impl Ctx {
                     b.mark_dirty();
                 }
                 self.tick_backup();
+                if let Some(force) = self.scan_again.take() {
+                    self.start_scan_with(force);
+                }
             }
             ScanEvent::Failed(e) => {
                 self.scanning.set(false);
                 ui.set_scanning(false);
                 ui.set_library_status(format!("Analyse impossible : {e}").into());
+                if let Some(force) = self.scan_again.take() {
+                    self.start_scan_with(force);
+                }
             }
         }
     }
@@ -766,6 +787,8 @@ impl Ctx {
             }
         }
         ps.set_playing(p.active && !p.paused);
+        let row = p.current.as_ref().and_then(|c| self.state.borrow().displayed.iter().position(|d| *d == c.id));
+        ps.set_playing_row(row.map_or(-1, |r| r as i32));
         set_position(&ps, p.position);
         self.sync_mini();
     }
@@ -778,6 +801,7 @@ impl Ctx {
 
     fn start_track(&self, id: i64) {
         let Some(track) = self.track_by_id(id) else { return };
+        self.starts.set(self.starts.get() + 1);
         self.finish_listen();
         self.reset_listen();
         self.audio.send(AudioCommand::Play(track.path.clone()));
@@ -950,10 +974,30 @@ impl Ctx {
     }
 
     fn seek(&self, secs: f64) {
-        if !self.play.borrow().active {
+        if !secs.is_finite() {
             return;
         }
-        let d = Duration::from_secs_f64(secs.max(0.0));
+        let (active, current) = {
+            let p = self.play.borrow();
+            (p.active, p.current.as_ref().map(|t| (t.id, t.duration_secs)))
+        };
+        let Some((id, duration)) = current else { return };
+        // Borné : un mod peut demander n'importe quelle valeur.
+        let max = if duration == 0 { 1e7 } else { f64::from(duration) };
+        let d = Duration::from_secs_f64(secs.clamp(0.0, max));
+        if !active {
+            // Session reprise mais pas encore lancée : la lecture partira de là.
+            if self.resume_at.get().is_some_and(|(rid, _)| rid == id) {
+                self.resume_at.set(Some((id, d)));
+                self.play.borrow_mut().position = d;
+                if let Some(ui) = self.ui.upgrade() {
+                    set_position(&ui.global::<PlayerState>(), d);
+                }
+                self.pos_saved.set(d.as_secs());
+                let _ = self.db.set_setting("last_pos", &d.as_secs().to_string());
+            }
+            return;
+        }
         self.audio.send(AudioCommand::Seek(d));
         self.play.borrow_mut().position = d;
         if let Some(ui) = self.ui.upgrade() {
@@ -1003,7 +1047,11 @@ impl Ctx {
                 }
             }
             AudioEvent::Ended => {
+                let before = self.starts.get();
                 self.mods_on_track_end();
+                if self.starts.get() != before {
+                    return; // un mod a déjà lancé un autre morceau
+                }
                 let next = self.queue.borrow_mut().next(true);
                 match next {
                     Some(id) => self.start_track(id),
@@ -1044,13 +1092,12 @@ pub fn run() -> Result<(), slint::PlatformError> {
 
     // Si la base est inaccessible, l'application reste utilisable (sans persistance).
     let mut persistent = true;
+    let mut db_error = None;
     let db = match Database::open(&db_path) {
         Ok(db) => Rc::new(db),
         Err(e) => {
             persistent = false;
-            ui.set_library_status(
-                format!("Base de données inaccessible ({e}) : rien ne sera conservé.").into(),
-            );
+            db_error = Some(format!("Base de données inaccessible ({e}) : rien ne sera conservé."));
             Rc::new(Database::open_in_memory().expect("base SQLite en mémoire"))
         }
     };
@@ -1108,6 +1155,8 @@ pub fn run() -> Result<(), slint::PlatformError> {
         auto_backup: RefCell::new(auto_backup),
         tx,
         scanning: Cell::new(false),
+        scan_again: Cell::new(None),
+        starts: Cell::new(0),
         state: RefCell::new(State::default()),
         audio: audio_handle,
         mini: mini.as_weak(),
@@ -1141,6 +1190,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
         mods_dir: data_dir.join("mods"),
         mods_tick_at: Cell::new(Instant::now()),
         mods_depth: Cell::new(0),
+        mod_accent: Cell::new(false),
         toast_until: Cell::new(None),
         sleep_minutes: Cell::new(None),
         sleep_until: Cell::new(None),
@@ -1918,6 +1968,9 @@ pub fn run() -> Result<(), slint::PlatformError> {
     }
     ctx.restore_session();
     ctx.start_scan(); // mise à jour incrémentale au démarrage
+    if let Some(e) = db_error {
+        ui.set_library_status(e.into());
+    }
     ctx.tick_backup();
 
     // Glisser-déposer sur la fenêtre (un seul fichier à la fois est traité par événement).

@@ -702,6 +702,8 @@ impl ModManager {
                 m.shared.borrow_mut().inputs.clear();
                 m.shared.borrow_mut().buttons.clear();
                 m.shared.borrow_mut().player_menus.clear();
+                // La page aussi : sinon ses boutons s'ajoutent une deuxième fois à la réactivation.
+                m.shared.borrow_mut().page = PageState::default();
                 out.buttons_changed = true;
             }
         }

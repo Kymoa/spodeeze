@@ -126,21 +126,14 @@ impl Database {
         tx.commit()
     }
 
-    /// Remplace la pochette d'un album entier (choisie par l'utilisateur) : elle devient aussi
-    /// celle de chacun de ses morceaux. Les analyses suivantes ne l'écrasent pas.
-    pub fn set_album_cover(&self, artist: &str, album: &str, cover: &str) -> DbResult<()> {
-        self.conn.execute(
-            "UPDATE tracks SET cover_path = ?1, cover_edited = 1
-             WHERE album_id IN (SELECT id FROM albums
-                                WHERE title = ?2 AND artist_id = (SELECT id FROM artists WHERE name = ?3))",
-            params![cover, album, artist],
-        )?;
-        self.conn.execute(
-            "UPDATE albums SET cover_path = ?1
-             WHERE title = ?2 AND artist_id = (SELECT id FROM artists WHERE name = ?3)",
-            params![cover, album, artist],
-        )?;
-        Ok(())
+    /// Pochette choisie pour un album affiché : appliquée à ses morceaux, un par un. L'écran sépare
+    /// les albums par artiste alors que la base peut en réunir plusieurs : on vise donc les morceaux.
+    pub fn set_covers(&self, ids: &[i64], cover: &str) -> DbResult<()> {
+        let tx = self.conn.unchecked_transaction()?;
+        for id in ids {
+            tx.execute("UPDATE tracks SET cover_path = ?1, cover_edited = 1 WHERE id = ?2", params![cover, id])?;
+        }
+        tx.commit()
     }
 
     /// Remplace la pochette d'un seul morceau : les autres morceaux du même album ne changent pas.
@@ -1055,7 +1048,7 @@ mod album_cover_tests {
         };
         db.upsert_track(&t).unwrap();
         assert_eq!(db.tracks().unwrap()[0].cover_path, None);
-        db.set_album_cover("Art", "Alb", "choisie.png").unwrap();
+        db.set_covers(&[db.tracks().unwrap()[0].id], "choisie.png").unwrap();
         assert_eq!(db.tracks().unwrap()[0].cover_path.as_deref(), Some("choisie.png"));
         db.upsert_track(&ScannedTrack { cover_path: Some("tags.png".into()), ..t }).unwrap();
         assert_eq!(db.tracks().unwrap()[0].cover_path.as_deref(), Some("choisie.png"));
@@ -1092,7 +1085,8 @@ mod album_cover_tests {
         assert_eq!(cover(&db, "a").as_deref(), Some("a.png"));
         assert_eq!(cover(&db, "b").as_deref(), Some("choisie.png"));
         // Changer celle de l'album change tous les morceaux.
-        db.set_album_cover("Art", "Alb", "album.png").unwrap();
+        let ids: Vec<i64> = db.tracks().unwrap().iter().map(|t| t.id).collect();
+        db.set_covers(&ids, "album.png").unwrap();
         assert!(["a", "b", "c"].iter().all(|p| cover(&db, p).as_deref() == Some("album.png")));
     }
 }

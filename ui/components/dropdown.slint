@@ -112,7 +112,10 @@ export component Dropdown inherits Rectangle {
                     }
                     ota := TouchArea {
                         mouse-cursor: MouseCursor.pointer;
-                        clicked => { root.selected(i); }
+                        clicked => {
+                            root.selected-index = i;
+                            root.selected(i);
+                        }
                     }
                 }
             }

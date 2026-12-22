@@ -68,7 +68,9 @@ impl Ctx {
                 {
                     let mut st = self.state.borrow_mut();
                     st.filters = Filters { artist: Some(artist), album: Some(album), ..Filters::default() };
+                    st.query.clear();
                 }
+                ui.global::<LibraryState>().set_query("".into());
                 ui.set_library_favorites_only(false);
                 ui.set_library_smart_index(0);
                 ui.global::<LibraryState>().set_view_mode(0);

@@ -55,6 +55,7 @@ export component AlbumsView inherits Rectangle {
                 spacing: 12px;
                 SearchField {
                     horizontal-stretch: 1;
+                    text <=> AlbumsState.query;
                     placeholder: "Rechercher un album ou un artiste…";
                     edited(text) => { AlbumsState.search-changed(text); }
                 }

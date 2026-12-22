@@ -1,5 +1,6 @@
 import { Theme } from "theme.slint";
 import { IconButton } from "components/buttons.slint";
+import { Hint } from "hint.slint";
 import { Icons } from "components/icons.slint";
 
 // Mini-lecteur : fenêtre compacte, toujours au premier plan. Ses valeurs sont poussées
@@ -32,6 +33,24 @@ export component MiniWindow inherits Window {
     callback next();
     callback seek-requested(float);
     callback show-main();
+
+    // Info-bulle, dessinée au-dessus du reste (z) en haut de la petite fenêtre.
+    if Hint.visible && Hint.text != "" : Rectangle {
+        z: 10;
+        x: root.width - self.width - 8px;
+        y: 6px;
+        width: tip.preferred-width + 16px;
+        height: 22px;
+        border-radius: 6px;
+        background: Theme.surface;
+        border-width: 1px;
+        border-color: Theme.border;
+        tip := Text {
+            text: Hint.text;
+            font-size: 11px;
+            color: Theme.text;
+        }
+    }
 
     HorizontalLayout {
         padding: 14px;

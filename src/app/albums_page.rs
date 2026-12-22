@@ -166,6 +166,11 @@ impl Ctx {
         *self.album_detail_ids.borrow_mut() = ids;
     }
 
+    /// Les morceaux que l'écran range sous cet album et cet artiste.
+    pub(super) fn album_track_ids(&self, artist: &str, album: &str) -> Vec<i64> {
+        self.state.borrow().all.iter().filter(|t| t.artist == artist && t.album == album).map(|t| t.id).collect()
+    }
+
     pub(super) fn album_key_at(&self, pos: usize) -> Option<(String, String)> {
         let order = self.albums_order.borrow();
         let all = self.albums_all.borrow();
@@ -257,7 +262,7 @@ impl Ctx {
             return;
         };
         match scanner::import_cover(&path, &self.cover_dir) {
-            Ok(cover) => match self.db.set_album_cover(&artist, &album, &cover) {
+            Ok(cover) => match self.db.set_covers(&self.album_track_ids(&artist, &album), &cover) {
                 Ok(()) => {
                     self.reload();
                     self.toast("Pochette de l'album mise à jour");
