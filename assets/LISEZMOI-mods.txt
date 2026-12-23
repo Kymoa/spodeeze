@@ -15,7 +15,7 @@ SÉCURITÉ
 PAQUETS .spmod (le plus simple)
 - Un paquet .spmod est un seul fichier (une archive ZIP) qui contient mod.rhai et, si besoin, les programmes
   du mod (ex. yt-dlp.exe). Pour l'installer : déposez-le dans ce dossier, ou Paramètres > Mods > Installer un mod…
-  Spodeeze le décompresse tout seul dans un dossier du même nom et l'active : rien d'autre à faire.
+  Spodeeze le décompresse tout seul dans un dossier du même nom, puis demande votre accord avant de l'activer.
 - Pour en fabriquer un : activez Paramètres > Mods > Mode développeur, puis « Exporter .spmod » sur un mod
   de la liste, ou « Transformer un dossier en .spmod… » pour n'importe quel dossier contenant mod.rhai.
   (En ligne de commande : tools\pack_mod.ps1 -Dossier <dossier du mod> -Sortie <nom>.spmod.)

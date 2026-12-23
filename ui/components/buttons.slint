@@ -12,9 +12,9 @@ export component PrimaryButton inherits Rectangle {
     border-radius: 19px;
     background: Theme.accent-gradient;
     opacity: root.enabled ? 1.0 : 0.45;
-    drop-shadow-blur: 16px;
-    drop-shadow-color: Theme.accent-glow;
-    drop-shadow-offset-y: 4px;
+    drop-shadow-blur: 10px;
+    drop-shadow-color: #00000059;
+    drop-shadow-offset-y: 2px;
 
     Rectangle {
         border-radius: 19px;
@@ -28,7 +28,7 @@ export component PrimaryButton inherits Rectangle {
             text: root.text;
             font-size: 13px;
             font-weight: 600;
-            color: white;
+            color: Theme.on-accent;
             vertical-alignment: center;
             horizontal-alignment: center;
         }
@@ -174,7 +174,7 @@ export component SearchField inherits Rectangle {
 // Carte : surface arrondie à contour fin, contenu en colonne.
 export component Card inherits Rectangle {
     background: Theme.surface;
-    border-radius: 20px;
+    border-radius: Theme.radius-card;
     border-width: 1px;
     border-color: Theme.border;
     VerticalLayout {
@@ -214,9 +214,9 @@ export component IconButton inherits Rectangle {
     if root.primary : Rectangle {
         border-radius: root.size / 2;
         background: Theme.accent-gradient;
-        drop-shadow-blur: 16px;
-        drop-shadow-color: Theme.accent-glow;
-        drop-shadow-offset-y: 4px;
+        drop-shadow-blur: 10px;
+        drop-shadow-color: #00000059;
+        drop-shadow-offset-y: 2px;
     }
     if root.primary : Rectangle {
         border-radius: root.size / 2;
@@ -235,18 +235,18 @@ export component IconButton inherits Rectangle {
                 viewbox-width: 24;
                 viewbox-height: 24;
                 commands: root.icon;
-                stroke: root.primary ? white : (root.on ? Theme.accent-strong : Theme.text);
-                stroke-width: 2px;
+                stroke: root.primary ? Theme.on-accent : (root.on ? Theme.accent-strong : Theme.text);
+                stroke-width: 1.75px;
                 stroke-line-cap: LineCap.round;
                 stroke-line-join: LineJoin.round;
-                fill: root.filled ? (root.primary ? white : (root.on ? Theme.accent-strong : Theme.text)) : transparent;
+                fill: root.filled ? (root.primary ? Theme.on-accent : (root.on ? Theme.accent-strong : Theme.text)) : transparent;
             }
         }
         if root.label != "" : Text {
             text: root.label;
             font-size: 13px;
             font-weight: 600;
-            color: root.primary ? white : (root.on ? Theme.text : Theme.text-muted);
+            color: root.primary ? Theme.on-accent : (root.on ? Theme.text : Theme.text-muted);
             vertical-alignment: center;
         }
     }
@@ -263,7 +263,7 @@ export component IconButton inherits Rectangle {
             text: root.badge;
             font-size: 9px;
             font-weight: 700;
-            color: white;
+            color: Theme.on-accent;
             horizontal-alignment: center;
             vertical-alignment: center;
         }

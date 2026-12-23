@@ -9,18 +9,17 @@ component Tile inherits Rectangle {
     in property <string> label;
     in property <string> value;
     height: 92px;
-    border-radius: 20px;
+    border-radius: Theme.radius-card;
     border-width: 1px;
     border-color: Theme.border;
-    background: @linear-gradient(135deg, Theme.accent.with-alpha(0.26) 0%, Theme.surface 70%);
+    background: Theme.surface;
     VerticalLayout {
         padding: 18px;
         alignment: center;
         spacing: 4px;
         Text {
             text: root.label;
-            font-size: 11px;
-            font-weight: 600;
+            font-size: 12px;
             color: Theme.text-muted;
         }
         Text {
@@ -45,6 +44,10 @@ component StatList inherits Rectangle {
         wrap: word-wrap;
     }
     if root.rows.length > 0 : ListView {
+        x: 8px;
+        y: 8px;
+        width: parent.width - 16px;
+        height: parent.height - 16px;
         for r[i] in root.rows : Rectangle {
             height: 56px;
             border-radius: 12px;
@@ -94,11 +97,13 @@ component StatList inherits Rectangle {
 
 export component StatsView inherits Rectangle {
     VerticalLayout {
-        padding: 32px;
+        padding: 36px;
+        padding-top: 30px;
+        padding-bottom: 24px;
         spacing: 16px;
         Text {
             text: "Statistiques";
-            font-size: 30px;
+            font-size: 32px;
             font-weight: 800;
             color: Theme.text;
         }
@@ -118,13 +123,13 @@ export component StatsView inherits Rectangle {
         }
         HorizontalLayout {
             spacing: 16px;
-            Tile { horizontal-stretch: 1; label: "ÉCOUTES"; value: StatsState.listens; }
-            Tile { horizontal-stretch: 1; label: "TEMPS D'ÉCOUTE"; value: StatsState.time; }
+            Tile { horizontal-stretch: 1; label: "Écoutes"; value: StatsState.listens; }
+            Tile { horizontal-stretch: 1; label: "Temps d'écoute"; value: StatsState.time; }
         }
         // Écoutes des 7 derniers jours
         Rectangle {
             height: 150px;
-            border-radius: 20px;
+            border-radius: Theme.radius-card;
             border-width: 1px;
             border-color: Theme.border;
             background: Theme.surface;
@@ -134,9 +139,8 @@ export component StatsView inherits Rectangle {
                 spacing: 8px;
                 Text {
                     text: StatsState.chart-title;
-                    font-size: 10px;
-                    font-weight: 600;
-                    color: Theme.text-faint;
+                    font-size: 12px;
+                    color: Theme.text-muted;
                 }
                 HorizontalLayout {
                     spacing: 14px;
@@ -179,21 +183,15 @@ export component StatsView inherits Rectangle {
         HorizontalLayout {
             spacing: 8px;
             alignment: start;
-            IconButton { size: 40px; icon: Icons.note; on: StatsState.tab == 0; tip: "Morceaux"; clicked => { StatsState.tab = 0; } }
-            IconButton { size: 40px; icon: Icons.user; on: StatsState.tab == 1; tip: "Artistes"; clicked => { StatsState.tab = 1; } }
-            IconButton { size: 40px; icon: Icons.disc; on: StatsState.tab == 2; tip: "Albums"; clicked => { StatsState.tab = 2; } }
-            IconButton { size: 40px; icon: Icons.clock; on: StatsState.tab == 3; tip: "Historique"; clicked => { StatsState.tab = 3; } }
-            Text {
-                text: StatsState.tab == 0 ? "Morceaux les plus écoutés" : (StatsState.tab == 1 ? "Artistes les plus écoutés" : (StatsState.tab == 2 ? "Albums les plus écoutés" : "Dernières écoutes"));
-                font-size: 13px;
-                color: Theme.text-muted;
-                vertical-alignment: center;
-            }
+            IconButton { size: 38px; icon: Icons.note; on: StatsState.tab == 0; label: "Morceaux"; clicked => { StatsState.tab = 0; } }
+            IconButton { size: 38px; icon: Icons.user; on: StatsState.tab == 1; label: "Artistes"; clicked => { StatsState.tab = 1; } }
+            IconButton { size: 38px; icon: Icons.disc; on: StatsState.tab == 2; label: "Albums"; clicked => { StatsState.tab = 2; } }
+            IconButton { size: 38px; icon: Icons.clock; on: StatsState.tab == 3; label: "Historique"; clicked => { StatsState.tab = 3; } }
         }
         Rectangle {
             vertical-stretch: 1;
             background: Theme.surface;
-            border-radius: 22px;
+            border-radius: Theme.radius-card;
             border-width: 1px;
             border-color: Theme.border;
             if StatsState.tab == 0 : StatList { rows: StatsState.tracks; }

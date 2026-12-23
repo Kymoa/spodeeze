@@ -77,7 +77,9 @@ impl Ctx {
                 .enumerate()
                 .map(|(pos, &i)| {
                     let a = &all[i];
+                    let sharp = self.tile_cover(&a.cover_path);
                     let cover = match &a.cover_path {
+                        Some(_) if sharp.is_some() => sharp.unwrap_or_default(),
                         Some(p) => match st.covers.get(p) {
                             Some(img) => img.clone(),
                             None => {
@@ -89,9 +91,10 @@ impl Ctx {
                         None => slint::Image::default(),
                     };
                     let n = a.ids.len();
+                    let (title, subtitle) = tile_texts(&a.album, &a.artist);
                     Tile {
-                        title: a.album.as_str().into(),
-                        subtitle: format!("{} · {} titre{}", a.artist, n, if n > 1 { "s" } else { "" }).into(),
+                        title: title.into(),
+                        subtitle: format!("{} · {} titre{}", subtitle, n, if n > 1 { "s" } else { "" }).into(),
                         cover,
                         favorite: false,
                     }

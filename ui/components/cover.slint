@@ -1,0 +1,45 @@
+import { Theme } from "../theme.slint";
+
+// Pochette : image recadrée aux coins arrondis, ou un disque quand il n'y a pas d'image.
+export component Cover inherits Rectangle {
+    in property <image> source;
+    in property <length> radius: Theme.radius-thumb;
+    property <length> disc: Math.min(root.width, root.height) * 0.62;
+
+    border-radius: root.radius;
+    background: Theme.surface-2;
+    clip: true;
+
+    if root.source.width == 0 : Rectangle {
+        width: root.disc;
+        height: root.disc;
+        border-radius: root.disc / 2;
+        background: #00000059;
+        for k in [0.78, 0.56] : Rectangle {
+            width: root.disc * k;
+            height: root.disc * k;
+            border-radius: self.width / 2;
+            border-width: 1px;
+            border-color: #ffffff12;
+        }
+        Rectangle {
+            width: root.disc * 0.34;
+            height: root.disc * 0.34;
+            border-radius: self.width / 2;
+            background: Theme.text-faint.with-alpha(0.32);
+        }
+        Rectangle {
+            width: root.disc * 0.07;
+            height: root.disc * 0.07;
+            border-radius: self.width / 2;
+            background: Theme.surface-2;
+        }
+    }
+    Image {
+        source: root.source;
+        width: parent.width;
+        height: parent.height;
+        image-fit: ImageFit.cover;
+    }
+    @children
+}

@@ -1,7 +1,6 @@
 import { Theme } from "../theme.slint";
 import { SettingsState } from "../settings_state.slint";
 import { PlaylistState } from "../playlist_state.slint";
-import { ListView } from "std-widgets.slint";
 
 export struct NavItem {
     label: string,
@@ -13,37 +12,30 @@ component NavButton inherits Rectangle {
     in property <string> label;
     in property <string> icon;
     in property <bool> active;
+    in property <bool> compact;
     callback clicked;
 
-    height: 40px;
-    border-radius: 12px;
-    background: (ta.has-hover && !root.active) ? Theme.surface-hover : transparent;
+    height: root.compact ? 34px : 40px;
+    border-radius: 10px;
+    background: root.active ? #ffffff17 : (ta.has-hover ? Theme.surface-hover : transparent);
     animate background { duration: 150ms; }
 
-    if root.active : Rectangle {
-        border-radius: 12px;
-        background: @linear-gradient(90deg, Theme.accent.with-alpha(0.28) 0%, Theme.accent.with-alpha(0.04) 100%);
-    }
-    if root.active : Rectangle {
-        x: 0px;
-        y: (parent.height - self.height) / 2;
-        width: 3px;
-        height: 20px;
-        border-radius: 2px;
-        background: Theme.accent-gradient;
-    }
     Path {
-        x: 16px;
+        x: 12px;
         y: (parent.height - self.height) / 2;
         width: 18px;
         height: 18px;
         viewbox-width: 24;
         viewbox-height: 24;
         commands: root.icon;
-        fill: root.active ? Theme.accent-strong : Theme.text-muted;
+        stroke: root.active ? Theme.accent-strong : Theme.text-muted;
+        stroke-width: 1.75px;
+        stroke-line-cap: LineCap.round;
+        stroke-line-join: LineJoin.round;
+        fill: transparent;
     }
     Text {
-        x: 46px;
+        x: 42px;
         y: (parent.height - self.height) / 2;
         text: root.label;
         font-size: 14px;
@@ -61,25 +53,30 @@ export component Sidebar inherits Rectangle {
     in property <bool> extra-visible: false;
     in property <NavItem> extra;
     in-out property <int> current-page;
+    // Fenêtre basse : menu resserré, pour laisser sa place à la barre de lecture.
+    in property <bool> compact;
 
-    background: @linear-gradient(180deg, Theme.surface 0%, Theme.bg 100%);
+    background: Theme.surface;
 
     VerticalLayout {
-        padding: 20px;
-        spacing: 3px;
+        x: 0px;
+        width: root.width;
+        height: root.height;
+        padding: 14px;
+        padding-top: root.compact ? 14px : 20px;
+        padding-bottom: root.compact ? 8px : 16px;
+        spacing: root.compact ? 0px : 2px;
 
         // Logo
         HorizontalLayout {
             spacing: 12px;
-            padding-bottom: 16px;
+            padding-left: 8px;
+            padding-bottom: root.compact ? 4px : 12px;
             Rectangle {
-                width: 40px;
-                height: 40px;
-                border-radius: 12px;
+                width: 34px;
+                height: 34px;
+                border-radius: 10px;
                 background: Theme.accent-gradient;
-                drop-shadow-blur: 14px;
-                drop-shadow-color: Theme.accent-glow;
-                drop-shadow-offset-y: 3px;
                 Path {
                     x: (parent.width - self.width) / 2;
                     y: (parent.height - self.height) / 2;
@@ -88,7 +85,7 @@ export component Sidebar inherits Rectangle {
                     viewbox-width: 24;
                     viewbox-height: 24;
                     commands: "M7 14.5 L9.5 15.5 L10.5 18 L9.5 20.5 L7 21.5 L4.5 20.5 L3.5 18 L4.5 15.5 Z M10 5 L12 5 L12 18 L10 18 Z M12 5 L20 7.5 L20 11.5 L12 9 Z";
-                    fill: white;
+                    fill: Theme.on-accent;
                 }
             }
             VerticalLayout {
@@ -99,25 +96,23 @@ export component Sidebar inherits Rectangle {
                     font-weight: 800;
                     color: Theme.text;
                 }
-                Text {
-                    text: "LECTEUR MUSICAL";
-                    font-size: 9px;
-                    color: Theme.text-faint;
-                }
             }
         }
 
         for item[i] in root.items : VerticalLayout {
-            spacing: 3px;
-            if i == 0 || i == 4 || i == 7 : Text {
-                text: i == 0 ? "MA MUSIQUE" : (i == 4 ? "ÉCOUTE" : "VOUS");
-                font-size: 10px;
-                font-weight: 600;
-                color: Theme.text-faint;
-                height: 26px;
-                vertical-alignment: bottom;
+            spacing: root.compact ? 0px : 2px;
+            if i == 0 || i == 4 || i == 7 : HorizontalLayout {
+                padding-left: 12px;
+                Text {
+                    text: i == 0 ? "Ma musique" : (i == 4 ? "Écoute" : "Vous");
+                    font-size: 12px;
+                    color: Theme.text-faint;
+                    height: root.compact ? 26px : 34px;
+                    vertical-alignment: center;
+                }
             }
             NavButton {
+                compact: root.compact;
                 label: item.label;
                 icon: item.icon;
                 active: i == root.current-page;
@@ -127,6 +122,7 @@ export component Sidebar inherits Rectangle {
 
         // Entrée ajoutée par un mod (page « Téléchargement »), après les entrées de l'application.
         if root.extra-visible : NavButton {
+            compact: root.compact;
             label: root.extra.label;
             icon: root.extra.icon;
             active: root.current-page == root.items.length;
@@ -136,7 +132,7 @@ export component Sidebar inherits Rectangle {
         // Espace qui pousse le numéro de version en bas
         Rectangle { vertical-stretch: 1; }
         Text {
-            text: "Version " + SettingsState.version;
+            text: "   Version " + SettingsState.version;
             font-size: 11px;
             color: Theme.text-faint;
             height: 26px;

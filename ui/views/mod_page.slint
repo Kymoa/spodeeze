@@ -141,8 +141,9 @@ export component ModPageView inherits Rectangle {
         ScrollView {
             vertical-stretch: 1;
             HorizontalLayout {
-                padding: 32px;
-                padding-bottom: 20px;
+                padding: 36px;
+                padding-top: 30px;
+                padding-bottom: 24px;
                 alignment: start;
                 VerticalLayout {
                     horizontal-stretch: 1;
@@ -161,7 +162,7 @@ export component ModPageView inherits Rectangle {
                                 border-radius: 18px;
                                 background: Theme.accent-gradient;
                                 drop-shadow-blur: 18px;
-                                drop-shadow-color: Theme.accent-glow;
+                                drop-shadow-color: #00000059;
                                 drop-shadow-offset-y: 4px;
                                 Path {
                                     x: (parent.width - self.width) / 2;
@@ -185,7 +186,7 @@ export component ModPageView inherits Rectangle {
                             alignment: center;
                             Text {
                                 text: ModPageState.title;
-                                font-size: 30px;
+                                font-size: 32px;
                                 font-weight: 800;
                                 color: Theme.text;
                             }

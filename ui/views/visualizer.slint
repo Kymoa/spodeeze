@@ -7,14 +7,16 @@ import { Placeholder } from "../components/empty_state.slint";
 
 export component VisualizerView inherits Rectangle {
     VerticalLayout {
-        padding: 32px;
+        padding: 36px;
+        padding-top: 30px;
+        padding-bottom: 24px;
         spacing: 16px;
 
         HorizontalLayout {
             spacing: 8px;
             Text {
                 text: "Visualiseur";
-                font-size: 30px;
+                font-size: 32px;
                 font-weight: 800;
                 color: Theme.text;
                 vertical-alignment: center;
@@ -34,7 +36,7 @@ export component VisualizerView inherits Rectangle {
 
         Rectangle {
             vertical-stretch: 1;
-            border-radius: 22px;
+            border-radius: Theme.radius-card;
             border-width: 1px;
             border-color: Theme.border;
             background: @linear-gradient(180deg, Theme.surface-2 0%, Theme.bg 100%);

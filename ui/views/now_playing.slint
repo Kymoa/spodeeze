@@ -1,4 +1,5 @@
 import { Theme } from "../theme.slint";
+import { Cover } from "../components/cover.slint";
 import { PlayerState } from "../player_state.slint";
 import { LyricsState } from "../lyrics_state.slint";
 import { SettingsState } from "../settings_state.slint";
@@ -33,7 +34,7 @@ export component NowPlayingView inherits Rectangle {
     Rectangle {
         y: 0px;
         height: parent.height * 0.55;
-        background: @linear-gradient(180deg, Theme.accent.with-alpha(0.22) 0%, transparent 100%);
+        background: @linear-gradient(180deg, Theme.ambient.with-alpha(0.42) 0%, transparent 100%);
     }
     // Empêche les clics de traverser vers l'interface située dessous
     TouchArea { }
@@ -92,9 +93,8 @@ export component NowPlayingView inherits Rectangle {
                 if !SettingsState.minimal : VerticalLayout {
                     alignment: center;
                     Text {
-                        text: "EN COURS DE LECTURE";
-                        font-size: 11px;
-                        font-weight: 600;
+                        text: "En cours de lecture";
+                        font-size: 13px;
                         color: Theme.text-muted;
                     }
                 }
@@ -160,31 +160,18 @@ export component NowPlayingView inherits Rectangle {
                     spacing: 20px;
                     Rectangle {
                         vertical-stretch: 1;
-                        Rectangle {
+                        Cover {
                             property <length> side: Math.max(120px, Math.min(parent.width, parent.height) - 20px);
                             width: self.side;
                             height: self.side;
                             x: (parent.width - self.width) / 2;
                             y: (parent.height - self.height) / 2;
-                            border-radius: 24px;
-                            background: Theme.surface-2;
+                            radius: Theme.radius-card;
+                            source: PlayerState.now-cover-large;
                             // Halo qui « respire » pendant la lecture
                             drop-shadow-blur: PlayerState.playing ? 46px + 26px * (0.5 + 0.5 * Math.sin(1rad * (animation-tick() / 1s * 2))) : 46px;
-                            drop-shadow-color: Theme.accent-glow;
+                            drop-shadow-color: Theme.ambient.with-alpha(0.5);
                             drop-shadow-offset-y: 12px;
-                            Text {
-                                text: "♪";
-                                font-size: 72px;
-                                color: Theme.text-faint;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                            }
-                            Image {
-                                source: PlayerState.now-cover-large;
-                                width: parent.width;
-                                height: parent.height;
-                                image-fit: ImageFit.cover;
-                            }
                         }
                     }
                     VerticalLayout {
@@ -219,10 +206,8 @@ export component NowPlayingView inherits Rectangle {
                     }
                     Rectangle {
                         vertical-stretch: 1;
-                        border-radius: 22px;
-                        border-width: 1px;
-                        border-color: Theme.border;
-                        background: Theme.surface.with-alpha(0.55);
+                        border-radius: Theme.radius-card;
+                        background: #0000004d;
                         clip: true;
 
                         if root.tab == 0 && LyricsState.lines.length == 0 : Text {
@@ -270,17 +255,10 @@ export component NowPlayingView inherits Rectangle {
                                     spacing: 12px;
                                     VerticalLayout {
                                         alignment: center;
-                                        Rectangle {
+                                        Cover {
                                             width: 44px;
                                             height: 44px;
-                                            border-radius: 8px;
-                                            background: Theme.surface-2;
-                                            Image {
-                                                source: row.cover;
-                                                width: parent.width;
-                                                height: parent.height;
-                                                image-fit: ImageFit.cover;
-                                            }
+                                            source: row.cover;
                                         }
                                     }
                                     VerticalLayout {

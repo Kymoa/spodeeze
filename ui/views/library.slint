@@ -1,4 +1,5 @@
 import { Theme } from "../theme.slint";
+import { Cover } from "../components/cover.slint";
 import { PlayerState } from "../player_state.slint";
 import { PlaylistState } from "../playlist_state.slint";
 import { LibraryState } from "../library_state.slint";
@@ -50,6 +51,7 @@ export component LibraryView inherits Rectangle {
         HorizontalLayout {
             spacing: 12px;
             VerticalLayout {
+                horizontal-stretch: 1;
                 alignment: center;
                 spacing: 3px;
                 Text {
@@ -59,13 +61,12 @@ export component LibraryView inherits Rectangle {
                     color: Theme.text;
                 }
                 Text {
-                    text: root.scanning ? root.status : root.count;
+                    text: root.scanning ? root.status : (root.status == "" ? root.count : root.count + "  ·  " + root.status);
                     font-size: 13px;
                     color: Theme.text-muted;
                     overflow: elide;
                 }
             }
-            Rectangle { horizontal-stretch: 1; }
             VerticalLayout {
                 alignment: center;
                 HorizontalLayout {
@@ -74,8 +75,6 @@ export component LibraryView inherits Rectangle {
                         width: 40px;
                         height: 40px;
                         border-radius: 20px;
-                        border-width: 1px;
-                        border-color: Theme.border;
                         names: PlaylistState.names;
                         tip: "Ajouter les morceaux affichés à une playlist";
                         title: "AJOUTER LES MORCEAUX AFFICHÉS À…";
@@ -104,9 +103,8 @@ export component LibraryView inherits Rectangle {
                     }
                     IconButton {
                         size: 40px;
-                        primary: true;
                         icon: Icons.folder;
-                        label: "\{root.folders.length}";
+                        label: root.folders.length > 1 ? "\{root.folders.length} dossiers" : "\{root.folders.length} dossier";
                         tip: "Dossiers surveillés";
                         clicked => { folders-popup.show(); }
                     }
@@ -165,15 +163,6 @@ export component LibraryView inherits Rectangle {
         // ---- Filtres ----
         HorizontalLayout {
             spacing: 8px;
-            VerticalLayout {
-                alignment: center;
-                Text {
-                    text: "FILTRES";
-                    font-size: 10px;
-                    font-weight: 600;
-                    color: Theme.text-faint;
-                }
-            }
             Dropdown {
                 label: "Artiste";
                 icon: Icons.user;
@@ -232,13 +221,6 @@ export component LibraryView inherits Rectangle {
             Rectangle { horizontal-stretch: 1; }
         }
 
-        if !root.scanning && root.status != "" : Text {
-            text: root.status;
-            font-size: 11px;
-            color: Theme.text-faint;
-            wrap: word-wrap;
-        }
-
         // ---- État vide ----
         if root.rows.length == 0 : VerticalLayout {
             vertical-stretch: 1;
@@ -281,15 +263,14 @@ export component LibraryView inherits Rectangle {
             vertical-stretch: 1;
             spacing: 6px;
             HorizontalLayout {
-                padding-left: 72px;
-                padding-right: 101px;
+                padding-left: 70px;
+                padding-right: 96px;
                 spacing: 14px;
                 Text {
                     horizontal-stretch: 3;
                     preferred-width: 0px;
-                    text: "TITRE";
-                    font-size: 10px;
-                    font-weight: 600;
+                    text: "Titre"; overflow: elide;
+                    font-size: 12px;
                     color: Theme.text-faint;
                 }
                 Rectangle {
@@ -299,18 +280,16 @@ export component LibraryView inherits Rectangle {
                         x: 0px;
                         width: parent.width;
                         height: parent.height;
-                        text: "ALBUM";
-                        font-size: 10px;
-                        font-weight: 600;
+                        text: "Album";
+                        font-size: 12px;
                         color: Theme.text-faint;
                         vertical-alignment: center;
                     }
                 }
                 Text {
                     width: 60px;
-                    text: "DURÉE";
-                    font-size: 10px;
-                    font-weight: 600;
+                    text: "Durée";
+                    font-size: 12px;
                     color: Theme.text-faint;
                     horizontal-alignment: right;
                 }
@@ -343,24 +322,12 @@ export component LibraryView inherits Rectangle {
                         spacing: 14px;
                         VerticalLayout {
                             alignment: center;
-                            Rectangle {
+                            Cover {
                                 width: 46px;
                                 height: 46px;
-                                border-radius: 9px;
-                                background: Theme.surface-2;
-                                Text {
-                                    text: "♪";
-                                    font-size: 18px;
-                                    color: Theme.text-faint;
-                                }
-                                Image {
-                                    source: row.cover;
-                                    width: parent.width;
-                                    height: parent.height;
-                                    image-fit: ImageFit.cover;
-                                }
+                                radius: Theme.radius-thumb;
+                                source: row.cover;
                                 if is-playing && !ta.has-hover : Rectangle {
-                                    border-radius: 9px;
                                     background: #00000090;
                                     for k in [0, 1, 2] : Rectangle {
                                         width: 4px;
@@ -372,7 +339,6 @@ export component LibraryView inherits Rectangle {
                                     }
                                 }
                                 if ta.has-hover : Rectangle {
-                                    border-radius: 9px;
                                     background: #000000a0;
                                     Path {
                                         x: (parent.width - self.width) / 2 + 1px;
@@ -482,9 +448,9 @@ export component LibraryView inherits Rectangle {
         // ---- Grille d'albums ----
         if root.rows.length > 0 && LibraryState.view-mode == 1 : grid := ScrollView {
             vertical-stretch: 1;
-            property <int> cols: Math.max(1, Math.floor(self.visible-width / 196px));
-            property <length> cell-w: self.visible-width / self.cols;
-            property <length> cell-h: self.cell-w + 66px;
+            property <int> cols: Math.max(1, Math.floor((self.visible-width + 6px) / 196px));
+            property <length> cell-w: (self.visible-width + 6px) / self.cols;
+            property <length> cell-h: self.cell-w + 54px;
             content-width: self.visible-width;
             content-height: Math.ceil(LibraryState.albums.length / self.cols) * self.cell-h + 16px;
             for album[i] in LibraryState.albums : AlbumTile {
@@ -493,8 +459,8 @@ export component LibraryView inherits Rectangle {
                 index: i;
                 x: Math.mod(i, grid.cols) * grid.cell-w;
                 y: Math.floor(i / grid.cols) * grid.cell-h;
-                width: grid.cell-w - 8px;
-                height: grid.cell-h - 8px;
+                width: grid.cell-w - 20px;
+                height: grid.cell-h - 24px;
                 cover: album.cover;
                 title: album.title;
                 subtitle: album.subtitle;
@@ -521,9 +487,8 @@ export component LibraryView inherits Rectangle {
                 padding: 18px;
                 spacing: 10px;
                 Text {
-                    text: "FICHIERS QUI N'ONT PAS PU ÊTRE LUS";
-                    font-size: 10px;
-                    font-weight: 600;
+                    text: "Fichiers qui n'ont pas pu être lus";
+                    font-size: 12px;
                     color: Theme.text-faint;
                 }
                 ListView {
@@ -561,9 +526,8 @@ export component LibraryView inherits Rectangle {
                 padding: 18px;
                 spacing: 12px;
                 Text {
-                    text: "DOSSIERS SURVEILLÉS";
-                    font-size: 10px;
-                    font-weight: 600;
+                    text: "Dossiers surveillés";
+                    font-size: 12px;
                     color: Theme.text-faint;
                 }
                 if root.folders.length == 0 : Text {

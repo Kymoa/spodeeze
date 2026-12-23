@@ -1,4 +1,5 @@
 import { Theme } from "../theme.slint";
+import { Cover } from "../components/cover.slint";
 import { PlayerState } from "../player_state.slint";
 import { PlaylistState } from "../playlist_state.slint";
 import { AlbumsState } from "../albums_state.slint";
@@ -95,9 +96,9 @@ export component AlbumsView inherits Rectangle {
 
             if AlbumsState.albums.length > 0 : agrid := ScrollView {
                 vertical-stretch: 1;
-                property <int> cols: Math.max(1, Math.floor(self.visible-width / 196px));
-                property <length> cell-w: self.visible-width / self.cols;
-                property <length> cell-h: self.cell-w + 66px;
+                property <int> cols: Math.max(1, Math.floor((self.visible-width + 6px) / 196px));
+                property <length> cell-w: (self.visible-width + 6px) / self.cols;
+                property <length> cell-h: self.cell-w + 54px;
                 content-width: self.visible-width;
                 content-height: Math.ceil(AlbumsState.albums.length / self.cols) * self.cell-h + 16px;
                 for album[i] in AlbumsState.albums : AlbumTile {
@@ -106,8 +107,8 @@ export component AlbumsView inherits Rectangle {
                     index: i;
                     x: Math.mod(i, agrid.cols) * agrid.cell-w;
                     y: Math.floor(i / agrid.cols) * agrid.cell-h;
-                    width: agrid.cell-w - 8px;
-                    height: agrid.cell-h - 8px;
+                    width: agrid.cell-w - 20px;
+                    height: agrid.cell-h - 24px;
                     cover: album.cover;
                     title: album.title;
                     subtitle: album.subtitle;
@@ -134,38 +135,19 @@ export component AlbumsView inherits Rectangle {
 
             HorizontalLayout {
                 spacing: 30px;
-                Rectangle {
+                Cover {
                     width: 210px;
                     height: 210px;
-                    border-radius: 20px;
-                    background: Theme.surface-2;
+                    radius: Theme.radius-card;
+                    source: AlbumsState.detail-cover;
                     drop-shadow-blur: 30px;
-                    drop-shadow-color: Theme.accent.with-alpha(0.30);
+                    drop-shadow-color: #00000099;
                     drop-shadow-offset-y: 10px;
-                    Text {
-                        text: "♪";
-                        font-size: 64px;
-                        color: Theme.text-faint;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
-                    }
-                    Image {
-                        source: AlbumsState.detail-cover;
-                        width: parent.width;
-                        height: parent.height;
-                        image-fit: ImageFit.cover;
-                    }
                 }
                 VerticalLayout {
                     horizontal-stretch: 1;
                     alignment: center;
                     spacing: 6px;
-                    Text {
-                        text: "ALBUM";
-                        font-size: 11px;
-                        font-weight: 700;
-                        color: Theme.accent-strong;
-                    }
                     Text {
                         text: AlbumsState.detail-title;
                         font-size: 36px;
@@ -206,8 +188,6 @@ export component AlbumsView inherits Rectangle {
                             width: 46px;
                             height: 46px;
                             border-radius: 23px;
-                            border-width: 1px;
-                            border-color: Theme.border;
                             names: PlaylistState.names;
                             tip: "Ajouter l'album à une playlist";
                             title: "AJOUTER L'ALBUM À…";

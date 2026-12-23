@@ -1,4 +1,5 @@
 import { Theme } from "../theme.slint";
+import { Cover } from "cover.slint";
 import { PlayerState } from "../player_state.slint";
 import { IconButton } from "buttons.slint";
 import { Dropdown, ChipMenu } from "dropdown.slint";
@@ -6,7 +7,9 @@ import { Icons } from "icons.slint";
 
 // Barre de lecture permanente (visible sur toutes les pages).
 export component PlayerBar inherits Rectangle {
-    background: @linear-gradient(180deg, Theme.surface-2 0%, Theme.surface 100%);
+    background: Theme.surface;
+    // Colonnes latérales plus étroites en petite fenêtre, pour laisser la place aux commandes.
+    property <length> side: root.width < 1150px ? 220px : 290px;
 
     Rectangle {
         height: 1px;
@@ -15,6 +18,9 @@ export component PlayerBar inherits Rectangle {
     }
 
     HorizontalLayout {
+        x: 0px;
+        width: root.width;
+        height: root.height;
         padding-left: 24px;
         padding-right: 24px;
         padding-top: 12px;
@@ -23,29 +29,18 @@ export component PlayerBar inherits Rectangle {
 
         // --- Morceau en cours ---
         HorizontalLayout {
-            width: 290px;
+            width: root.side;
             spacing: 14px;
             VerticalLayout {
                 alignment: center;
-                Rectangle {
+                Cover {
                     width: 64px;
                     height: 64px;
-                    border-radius: 12px;
-                    background: Theme.bg;
+                    radius: Theme.radius-cover;
+                    source: PlayerState.now-cover;
                     drop-shadow-blur: 16px;
                     drop-shadow-color: #00000080;
                     drop-shadow-offset-y: 4px;
-                    Text {
-                        text: "♪";
-                        font-size: 24px;
-                        color: Theme.text-faint;
-                    }
-                    Image {
-                        source: PlayerState.now-cover;
-                        width: parent.width;
-                        height: parent.height;
-                        image-fit: ImageFit.cover;
-                    }
                     TouchArea {
                         enabled: PlayerState.has-track;
                         mouse-cursor: MouseCursor.pointer;
@@ -76,12 +71,18 @@ export component PlayerBar inherits Rectangle {
         VerticalLayout {
             horizontal-stretch: 1;
             alignment: center;
-            spacing: 8px;
+            spacing: 4px;
 
             HorizontalLayout {
-                alignment: center;
-                spacing: 16px;
+                spacing: 14px;
+                // Contrepoids des menus de droite : le bouton lecture reste au centre.
+                Rectangle {
+                    horizontal-stretch: 1;
+                    min-width: root.width < 1150px ? 0px : menus.min-width;
+                    preferred-width: 0px;
+                }
                 IconButton {
+                    y: 5px;
                     size: 38px;
                     icon: Icons.prev;
                     filled: true;
@@ -97,6 +98,7 @@ export component PlayerBar inherits Rectangle {
                     clicked => { PlayerState.play-pause(); }
                 }
                 IconButton {
+                    y: 5px;
                     size: 38px;
                     icon: Icons.next;
                     filled: true;
@@ -104,9 +106,10 @@ export component PlayerBar inherits Rectangle {
                     clicked => { PlayerState.next(); }
                 }
                 // Menus ajoutés par les mods activés (un seul bouton, choix dans un menu)
-                if PlayerState.mod-menus.length > 0 : HorizontalLayout {
+                menus := HorizontalLayout {
+                    horizontal-stretch: 1;
                     spacing: 6px;
-                    alignment: center;
+                    alignment: start;
                     for menu[mi] in PlayerState.mod-menus : HorizontalLayout {
                         if menu.options.length <= 7 : VerticalLayout {
                             alignment: center;
@@ -192,7 +195,7 @@ export component PlayerBar inherits Rectangle {
 
         // --- Aléatoire / répétition / mini / plein écran / volume ---
         VerticalLayout {
-            width: 290px;
+            width: root.side;
             alignment: center;
             spacing: 10px;
 

@@ -88,7 +88,9 @@ component EqSlider inherits Rectangle {
 
 export component EqualizerView inherits Rectangle {
     VerticalLayout {
-        padding: 32px;
+        padding: 36px;
+        padding-top: 30px;
+        padding-bottom: 24px;
         spacing: 16px;
 
         HorizontalLayout {
@@ -98,7 +100,7 @@ export component EqualizerView inherits Rectangle {
                 spacing: 4px;
                 Text {
                     text: "Égaliseur";
-                    font-size: 30px;
+                    font-size: 32px;
                     font-weight: 800;
                     color: Theme.text;
                 }
@@ -144,7 +146,7 @@ export component EqualizerView inherits Rectangle {
 
         Rectangle {
             vertical-stretch: 1;
-            border-radius: 22px;
+            border-radius: Theme.radius-card;
             border-width: 1px;
             border-color: Theme.border;
             background: @linear-gradient(180deg, Theme.surface-2 0%, Theme.surface 100%);

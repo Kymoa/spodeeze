@@ -28,7 +28,22 @@ export global Theme {
     out property <color> accent-deep: accent.darker(0.35);
     out property <color> accent-soft: accent.with-alpha(0.16);
     out property <color> accent-glow: accent.with-alpha(0.45);
-    out property <brush> accent-gradient: @linear-gradient(135deg, accent-strong 0%, accent-deep 100%);
+    // Presque uni : l'accent sert à repérer l'action principale, pas à décorer.
+    out property <brush> accent-gradient: @linear-gradient(180deg, accent.brighter(0.08) 0%, accent.darker(0.06) 100%);
+    // Texte et icônes posés sur l'accent : foncés sur une couleur claire, blancs sur une couleur soutenue.
+    out property <float> accent-luma: 0.2126 * Math.pow(accent.red / 255, 2.2) + 0.7152 * Math.pow(accent.green / 255, 2.2) + 0.0722 * Math.pow(accent.blue / 255, 2.2);
+    out property <color> on-accent: accent-luma > 0.3 ? #07070b : #ffffff;
+
+    // Couleur d'ambiance : tirée de la pochette du morceau en cours (calculée dans src/theme.rs).
+    // Sans pochette, l'accent la remplace.
+    in property <bool> has-ambient: false;
+    in property <color> ambient-color;
+    out property <color> ambient: has-ambient ? ambient-color : accent;
+
+    // Rayons
+    out property <length> radius-card: 16px;
+    out property <length> radius-cover: 10px;
+    out property <length> radius-thumb: 6px;
 
     // Surfaces
     out property <color> bg: bg-mode == 1 ? #040407 : #0b0b11;
@@ -41,5 +56,5 @@ export global Theme {
     // Texte
     out property <color> text: #f5f5fa;
     out property <color> text-muted: #a3a3bb;
-    out property <color> text-faint: #6f6f88;
+    out property <color> text-faint: #85859e;
 }

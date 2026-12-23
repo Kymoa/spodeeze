@@ -2,6 +2,10 @@
 
 use super::*;
 
+fn listens(n: i64) -> String {
+    format!("{n} écoute{}", if n > 1 { "s" } else { "" })
+}
+
 impl Ctx {
     /// Recopie l'état de lecture dans la fenêtre du mini-lecteur.
     pub(super) fn sync_mini(&self) {
@@ -136,7 +140,7 @@ impl Ctx {
         ss.set_listens(count.to_string().into());
         ss.set_time(statistics::format_listening_time(secs).into());
         ss.set_summary(
-            format!("{count} écoute(s) · {} d'écoute", statistics::format_listening_time(secs)).into(),
+            format!("{} · {} d'écoute", listens(count), statistics::format_listening_time(secs)).into(),
         );
         let to_model = |entries: Vec<StatEntry>| {
             let rows: Vec<StatRow> = entries
@@ -144,7 +148,7 @@ impl Ctx {
                 .map(|e| StatRow {
                     label: e.label.as_str().into(),
                     sublabel: e.sublabel.as_str().into(),
-                    value: format!("{} écoute(s) · {}", e.count, statistics::format_listening_time(e.seconds))
+                    value: format!("{} · {}", listens(e.count), statistics::format_listening_time(e.seconds))
                         .into(),
                 })
                 .collect();
@@ -167,7 +171,7 @@ impl Ctx {
         ss.set_recent(ModelRc::new(VecModel::from(recent)));
         const JOURS: [&str; 7] = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
         let days: u32 = if period == 0 { 7 } else { 30 };
-        ss.set_chart_title(format!("ÉCOUTES DES {days} DERNIERS JOURS").into());
+        ss.set_chart_title(format!("Écoutes des {days} derniers jours").into());
         let week = self.db.listens_per_day(days).unwrap_or_default();
         let max = week.iter().map(|(_, c)| *c).max().unwrap_or(0).max(1);
         let bars: Vec<DayBar> = week

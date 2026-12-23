@@ -1,4 +1,5 @@
 import { Theme } from "../theme.slint";
+import { Cover } from "../components/cover.slint";
 import { PlaylistState } from "../playlist_state.slint";
 import { MiniButton } from "../components/mini_button.slint";
 import { TrackMenu } from "../components/track_menu.slint";
@@ -12,7 +13,9 @@ export component PlaylistsView inherits Rectangle {
     property <bool> confirm-delete: false;
 
     HorizontalLayout {
-        padding: 32px;
+        padding: 36px;
+        padding-top: 30px;
+        padding-bottom: 24px;
         spacing: 24px;
 
         // ---- Liste des playlists ----
@@ -21,7 +24,7 @@ export component PlaylistsView inherits Rectangle {
             spacing: 14px;
             Text {
                 text: "Playlists";
-                font-size: 30px;
+                font-size: 32px;
                 font-weight: 800;
                 color: Theme.text;
             }
@@ -52,7 +55,7 @@ export component PlaylistsView inherits Rectangle {
                     PlaylistState.import-m3u();
                 }
             }
-            Text {
+            if PlaylistState.message != "" : Text {
                 text: PlaylistState.message;
                 font-size: 12px;
                 color: Theme.accent-strong;
@@ -100,7 +103,7 @@ export component PlaylistsView inherits Rectangle {
         Rectangle {
             horizontal-stretch: 1;
             background: Theme.surface;
-            border-radius: 22px;
+            border-radius: Theme.radius-card;
             border-width: 1px;
             border-color: Theme.border;
 
@@ -204,22 +207,11 @@ export component PlaylistsView inherits Rectangle {
                             spacing: 12px;
                             VerticalLayout {
                                 alignment: center;
-                                Rectangle {
+                                Cover {
                                     width: 44px;
                                     height: 44px;
-                                    border-radius: 8px;
-                                    background: Theme.surface-2;
-                                    Text {
-                                        text: "♪";
-                                        font-size: 18px;
-                                        color: Theme.text-faint;
-                                    }
-                                    Image {
-                                        source: row.cover;
-                                        width: parent.width;
-                                        height: parent.height;
-                                        image-fit: ImageFit.cover;
-                                    }
+                                    radius: Theme.radius-thumb;
+                                    source: row.cover;
                                 }
                             }
                             VerticalLayout {

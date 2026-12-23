@@ -215,6 +215,8 @@ struct HomeData {
     favorites: Vec<i64>,
     top: Vec<i64>,
     last: Option<i64>,
+    /// Pochette de chaque vignette (récents, favoris, plus écoutés)
+    covers: [Vec<Option<String>>; 3],
 }
 
 #[derive(Default)]
@@ -289,6 +291,9 @@ struct Ctx {
     /// Modèle de la liste de la bibliothèque (persistant) et file de chargement des pochettes.
     rows_model: Rc<VecModel<TrackRow>>,
     cover_pending: RefCell<VecDeque<String>>,
+    /// Pochettes nettes des vignettes (voir `covers.rs`) et celles qui restent à préparer.
+    tile_covers: RefCell<HashMap<String, slint::Image>>,
+    tile_pending: RefCell<VecDeque<String>>,
     cover_rows: RefCell<HashMap<String, Vec<usize>>>,
     last_page: Cell<i32>,
     /// Morceau et position à reprendre au prochain lancement de la lecture (session précédente).
@@ -366,6 +371,16 @@ fn pick(list: &[String], index: i32) -> Option<String> {
         .filter(|i| *i > 0)
         .and_then(|i| list.get(i - 1))
         .cloned()
+}
+
+/// Titre et sous-titre d'une vignette d'album. Sans nom d'album, l'artiste passe devant : une
+/// grille de « Album inconnu » ne permettait pas de s'y retrouver.
+fn tile_texts<'a>(album: &'a str, artist: &'a str) -> (&'a str, &'a str) {
+    if album == "Album inconnu" {
+        (artist, album)
+    } else {
+        (album, artist)
+    }
 }
 
 fn load_cover(covers: &mut HashMap<String, slint::Image>, path: &Option<String>) -> slint::Image {
@@ -542,7 +557,9 @@ impl Ctx {
             .iter()
             .enumerate()
             .map(|(i, a)| {
+                let sharp = self.tile_cover(&a.cover_path);
                 let cover = match &a.cover_path {
+                    Some(_) if sharp.is_some() => sharp.unwrap_or_default(),
                     Some(p) => match covers.get(p) {
                         Some(img) => img.clone(),
                         None => {
@@ -552,9 +569,10 @@ impl Ctx {
                     },
                     None => slint::Image::default(),
                 };
+                let (title, subtitle) = tile_texts(&a.album, &a.artist);
                 Tile {
-                    title: a.album.as_str().into(),
-                    subtitle: a.artist.as_str().into(),
+                    title: title.into(),
+                    subtitle: subtitle.into(),
                     cover,
                     favorite: false,
                 }
@@ -776,6 +794,12 @@ impl Ctx {
                 ps.set_now_title(t.title.as_str().into());
                 ps.set_now_artist(t.artist.as_str().into());
                 let cover = load_cover(&mut self.state.borrow_mut().covers, &t.cover_path);
+                let ambient = covers::ambient_of(&cover);
+                let theme = ui.global::<Theme>();
+                if let Some((r, g, b)) = ambient {
+                    theme.set_ambient_color(slint::Color::from_rgb_u8(r, g, b));
+                }
+                theme.set_has_ambient(ambient.is_some());
                 ps.set_now_cover(cover);
                 ps.set_now_cover_large(load_cover_large(&t.cover_path));
                 ps.set_duration_secs(t.duration_secs as f32);
@@ -785,6 +809,7 @@ impl Ctx {
             None => {
                 ps.set_has_track(false);
                 ps.set_is_favorite(false);
+                ui.global::<Theme>().set_has_ambient(false);
             }
         }
         ps.set_playing(p.active && !p.paused);
@@ -1163,6 +1188,8 @@ pub fn run() -> Result<(), slint::PlatformError> {
         mini: mini.as_weak(),
         rows_model: rows_model.clone(),
         cover_pending: RefCell::new(VecDeque::new()),
+        tile_covers: RefCell::new(HashMap::new()),
+        tile_pending: RefCell::new(VecDeque::new()),
         cover_rows: RefCell::new(HashMap::new()),
         last_page: Cell::new(0),
         resume_at: Cell::new(None),

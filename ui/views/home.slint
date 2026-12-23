@@ -1,4 +1,5 @@
 import { Theme } from "../theme.slint";
+import { Cover } from "../components/cover.slint";
 import { HomeState } from "../home_state.slint";
 import { Tile } from "../models.slint";
 import { AlbumTile } from "../components/cards.slint";
@@ -16,9 +17,9 @@ component TileRow inherits Rectangle {
     callback play(int);
     callback open(int);
 
-    height: 292px;
+    height: 278px;
     VerticalLayout {
-        spacing: 6px;
+        spacing: 8px;
         Text {
             text: root.title;
             font-size: 19px;
@@ -27,14 +28,14 @@ component TileRow inherits Rectangle {
             height: 30px;
         }
         ScrollView {
-            height: 250px;
-            content-width: root.tiles.length * 184px;
-            content-height: 232px;
+            height: 240px;
+            content-width: root.tiles.length * 188px;
+            content-height: 222px;
             for t[i] in root.tiles : AlbumTile {
-                x: i * 184px;
+                x: i * 188px;
                 y: 0px;
-                width: 172px;
-                height: 232px;
+                width: 168px;
+                height: 222px;
                 menu-kind: root.menu-kind;
                 context: root.context;
                 index: i;
@@ -66,12 +67,12 @@ export component HomeView inherits Rectangle {
                 spacing: 4px;
                 Text {
                     text: HomeState.greeting;
-                    font-size: 36px;
+                    font-size: 32px;
                     font-weight: 800;
                     color: Theme.text;
                 }
-                Text {
-                    text: HomeState.library-empty ? "Bienvenue sur Spodeeze. Commençons par ajouter votre musique." : "Prêt à écouter ? Reprenez où vous en étiez ou découvrez votre bibliothèque.";
+                if HomeState.library-empty : Text {
+                    text: "Bienvenue sur Spodeeze. Commençons par ajouter votre musique.";
                     font-size: 14px;
                     color: Theme.text-muted;
                     wrap: word-wrap;
@@ -80,52 +81,33 @@ export component HomeView inherits Rectangle {
 
             // ---- Mise en avant ----
             Rectangle {
-                height: 178px;
-                border-radius: 28px;
-                border-width: 1px;
-                border-color: Theme.border;
-                background: @linear-gradient(120deg, Theme.accent.with-alpha(0.42) 0%, Theme.accent.with-alpha(0.08) 60%, transparent 100%);
-                drop-shadow-blur: 30px;
-                drop-shadow-color: Theme.accent.with-alpha(0.18);
-                drop-shadow-offset-y: 10px;
+                height: 192px;
+                border-radius: Theme.radius-card;
+                background: @linear-gradient(90deg, Theme.ambient.with-alpha(0.62) 0%, Theme.ambient.with-alpha(0.22) 100%);
                 HorizontalLayout {
                     padding: 24px;
                     spacing: 26px;
-                    Rectangle {
-                        width: 130px;
-                        height: 130px;
-                        border-radius: 18px;
-                        background: Theme.surface-2;
+                    Cover {
+                        width: 144px;
+                        height: 144px;
+                        radius: Theme.radius-card;
+                        source: HomeState.last-cover;
                         drop-shadow-blur: 22px;
                         drop-shadow-color: #00000090;
                         drop-shadow-offset-y: 8px;
-                        Text {
-                            text: "♪";
-                            font-size: 48px;
-                            color: Theme.text-faint;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
-                        Image {
-                            source: HomeState.last-cover;
-                            width: parent.width;
-                            height: parent.height;
-                            image-fit: ImageFit.cover;
-                        }
                     }
                     VerticalLayout {
                         horizontal-stretch: 1;
                         alignment: center;
                         spacing: 6px;
                         Text {
-                            text: HomeState.has-last ? "REPRENDRE L'ÉCOUTE" : (HomeState.library-empty ? "PREMIERS PAS" : "À VOUS DE JOUER");
-                            font-size: 11px;
-                            font-weight: 700;
-                            color: Theme.accent-strong;
+                            text: HomeState.has-last ? "Reprendre l'écoute" : (HomeState.library-empty ? "Premiers pas" : "À vous de jouer");
+                            font-size: 13px;
+                            color: Theme.text.with-alpha(0.75);
                         }
                         Text {
                             text: HomeState.has-last ? HomeState.last-title : (HomeState.library-empty ? "Ajoutez un dossier de musique" : "Choisissez un morceau dans la bibliothèque");
-                            font-size: 26px;
+                            font-size: 30px;
                             font-weight: 800;
                             color: Theme.text;
                             overflow: elide;
@@ -133,7 +115,7 @@ export component HomeView inherits Rectangle {
                         Text {
                             text: HomeState.has-last ? HomeState.last-artist : "";
                             font-size: 15px;
-                            color: Theme.text-muted;
+                            color: Theme.text.with-alpha(0.75);
                             overflow: elide;
                         }
                         HorizontalLayout {

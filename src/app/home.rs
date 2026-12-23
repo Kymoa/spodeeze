@@ -114,7 +114,7 @@ impl Ctx {
         let tile_of = |t: &Track, covers: &mut HashMap<String, slint::Image>| Tile {
             title: t.title.as_str().into(),
             subtitle: t.artist.as_str().into(),
-            cover: load_cover(covers, &t.cover_path),
+            cover: self.tile_cover(&t.cover_path).unwrap_or_else(|| load_cover(covers, &t.cover_path)),
             favorite: t.favorite,
         };
 
@@ -135,10 +135,12 @@ impl Ctx {
             album.sort_by_key(|x| (x.track_no.unwrap_or(u32::MAX), x.id));
             data.recent.push(album.iter().map(|x| x.id).collect());
             data.recent_keys.push((t.artist.clone(), t.album.clone()));
+            let (title, subtitle) = tile_texts(&t.album, &t.artist);
+            data.covers[0].push(t.cover_path.clone());
             recent_tiles.push(Tile {
-                title: t.album.as_str().into(),
-                subtitle: t.artist.as_str().into(),
-                cover: load_cover(covers, &t.cover_path),
+                title: title.into(),
+                subtitle: subtitle.into(),
+                cover: self.tile_cover(&t.cover_path).unwrap_or_else(|| load_cover(covers, &t.cover_path)),
                 favorite: false,
             });
         }
@@ -147,12 +149,14 @@ impl Ctx {
         let mut fav_tiles: Vec<Tile> = Vec::new();
         for t in all.iter().filter(|t| t.favorite).take(12) {
             data.favorites.push(t.id);
+            data.covers[1].push(t.cover_path.clone());
             fav_tiles.push(tile_of(t, covers));
         }
         let mut top_tiles: Vec<Tile> = Vec::new();
         for id in self.db.top_track_ids(12).unwrap_or_default() {
             if let Some(t) = all.iter().find(|t| t.id == id) {
                 data.top.push(id);
+                data.covers[2].push(t.cover_path.clone());
                 top_tiles.push(tile_of(t, covers));
             }
         }
@@ -164,7 +168,7 @@ impl Ctx {
                 hs.set_has_last(true);
                 hs.set_last_title(t.title.as_str().into());
                 hs.set_last_artist(t.artist.as_str().into());
-                hs.set_last_cover(load_cover(covers, &t.cover_path));
+                hs.set_last_cover(load_cover_large(&t.cover_path));
             }
             None => {
                 hs.set_has_last(false);

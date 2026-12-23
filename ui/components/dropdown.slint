@@ -4,7 +4,6 @@ import { Icons } from "icons.slint";
 import { ListView } from "std-widgets.slint";
 
 // Menu déroulant en pastille. L'option 0 correspond à « aucun filtre » (sauf `show-value`).
-// Avec `icon`, la pastille n'affiche que l'icône tant qu'aucune valeur n'est choisie.
 export component Dropdown inherits Rectangle {
     in property <string> label;
     in property <string> icon;
@@ -37,14 +36,14 @@ export component Dropdown inherits Rectangle {
                 viewbox-height: 24;
                 commands: root.icon;
                 stroke: (root.selected-index > 0 && !root.show-value) ? Theme.accent-strong : Theme.text-muted;
-                stroke-width: 2px;
+                stroke-width: 1.75px;
                 stroke-line-cap: LineCap.round;
                 stroke-line-join: LineJoin.round;
                 fill: transparent;
             }
         }
-        if root.active || root.icon == "" : Text {
-            max-width: 130px;
+        Text {
+            width: Math.min(116px, self.preferred-width);
             text: root.active ? root.prefix + root.options[root.selected-index] : root.label;
             font-size: 12px;
             font-weight: root.active ? 600 : 400;
@@ -61,7 +60,7 @@ export component Dropdown inherits Rectangle {
                 viewbox-height: 24;
                 commands: "M6 9 L12 15 L18 9";
                 stroke: Theme.text-muted;
-                stroke-width: 2.5px;
+                stroke-width: 1.5px;
                 stroke-line-cap: LineCap.round;
                 stroke-line-join: LineJoin.round;
                 fill: transparent;
@@ -225,7 +224,7 @@ export component ChipMenu inherits Rectangle {
     border-color: root.boosted ? Theme.accent : Theme.border;
     background: root.boosted ? Theme.accent-soft : (ta.has-hover ? Theme.surface-hover : transparent);
     drop-shadow-blur: root.boosted ? 14px : 0px;
-    drop-shadow-color: Theme.accent-glow;
+    drop-shadow-color: #00000090;
     animate background, border-color { duration: 150ms; }
 
     pill := HorizontalLayout {
@@ -241,7 +240,7 @@ export component ChipMenu inherits Rectangle {
                 viewbox-height: 24;
                 commands: Icons.bolt;
                 stroke: root.boosted ? Theme.accent-strong : Theme.text-muted;
-                stroke-width: 2px;
+                stroke-width: 1.75px;
                 stroke-line-join: LineJoin.round;
                 fill: root.boosted ? Theme.accent-strong : transparent;
             }
@@ -264,7 +263,7 @@ export component ChipMenu inherits Rectangle {
                     text: root.options[root.selected-index];
                     font-size: 11px;
                     font-weight: 700;
-                    color: white;
+                    color: root.boosted ? Theme.on-accent : white;
                     horizontal-alignment: center;
                     vertical-alignment: center;
                 }
@@ -308,7 +307,7 @@ export component ChipMenu inherits Rectangle {
                         text: opt;
                         font-size: 13px;
                         font-weight: i == root.selected-index ? 700 : 500;
-                        color: i == root.selected-index ? white : Theme.text;
+                        color: i == root.selected-index ? Theme.on-accent : Theme.text;
                         horizontal-alignment: center;
                         vertical-alignment: center;
                     }
