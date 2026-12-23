@@ -7,6 +7,9 @@ export global HomeState {
     in-out property <string> last-title;
     in-out property <string> last-artist;
     in-out property <image> last-cover;
+    // Couleur tirée de cette pochette, qui n'est pas toujours celle du morceau en cours.
+    in-out property <bool> has-last-ambient: false;
+    in-out property <color> last-ambient;
     in-out property <[Tile]> recent;
     in-out property <[Tile]> favorites;
     in-out property <[Tile]> top;

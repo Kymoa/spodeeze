@@ -10,6 +10,8 @@ export component PlayerBar inherits Rectangle {
     background: Theme.surface;
     // Colonnes latérales plus étroites en petite fenêtre, pour laisser la place aux commandes.
     property <length> side: root.width < 1150px ? 220px : 290px;
+    // Place autour des trois boutons : fenêtre moins colonnes, marges (96px), boutons (124px) et écarts (56px).
+    property <length> transport-room: root.width - 2 * root.side - 276px;
 
     Rectangle {
         height: 1px;
@@ -78,7 +80,7 @@ export component PlayerBar inherits Rectangle {
                 // Contrepoids des menus de droite : le bouton lecture reste au centre.
                 Rectangle {
                     horizontal-stretch: 1;
-                    min-width: root.width < 1150px ? 0px : menus.min-width;
+                    min-width: Math.max(0px, Math.min(menus.min-width, root.transport-room - menus.min-width));
                     preferred-width: 0px;
                 }
                 IconButton {

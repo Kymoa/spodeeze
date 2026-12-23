@@ -65,7 +65,11 @@ impl Ctx {
                     .cmp(&all[a].added_at)
                     .then_with(|| all[a].album.to_lowercase().cmp(&all[b].album.to_lowercase()))
             }),
-            _ => order.sort_by_cached_key(|&i| (all[i].album.to_lowercase(), all[i].artist.to_lowercase())),
+            // Sur les textes affichés, sinon les albums sans nom semblent mal rangés.
+            _ => order.sort_by_cached_key(|&i| {
+                let (title, subtitle) = tile_texts(&all[i].album, &all[i].artist);
+                (title.to_lowercase(), subtitle.to_lowercase())
+            }),
         }
 
         let mut rows_map: HashMap<String, Vec<usize>> = HashMap::new();
@@ -77,9 +81,7 @@ impl Ctx {
                 .enumerate()
                 .map(|(pos, &i)| {
                     let a = &all[i];
-                    let sharp = self.tile_cover(&a.cover_path);
-                    let cover = match &a.cover_path {
-                        Some(_) if sharp.is_some() => sharp.unwrap_or_default(),
+                    let cover = self.tile_cover(&a.cover_path).unwrap_or_else(|| match &a.cover_path {
                         Some(p) => match st.covers.get(p) {
                             Some(img) => img.clone(),
                             None => {
@@ -89,7 +91,7 @@ impl Ctx {
                             }
                         },
                         None => slint::Image::default(),
-                    };
+                    });
                     let n = a.ids.len();
                     let (title, subtitle) = tile_texts(&a.album, &a.artist);
                     Tile {

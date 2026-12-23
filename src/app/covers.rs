@@ -8,9 +8,17 @@ const TILE_SIZE: u32 = 384;
 const TILE_MAX: usize = 120;
 
 /// Couleur d'ambiance d'une pochette déjà chargée.
-pub(super) fn ambient_of(cover: &slint::Image) -> Option<(u8, u8, u8)> {
+pub(super) fn ambient_of(cover: &slint::Image) -> Option<slint::Color> {
     let pixels = cover.to_rgba8()?;
-    crate::theme::ambient(pixels.as_slice().iter().map(|p| (p.r, p.g, p.b)))
+    let (r, g, b) = crate::theme::ambient(pixels.as_slice().iter().map(|p| (p.r, p.g, p.b)))?;
+    Some(slint::Color::from_rgb_u8(r, g, b))
+}
+
+fn set_tile_cover(model: &dyn Model<Data = Tile>, i: usize, img: &slint::Image) {
+    if let Some(mut tile) = model.row_data(i) {
+        tile.cover = img.clone();
+        model.set_row_data(i, tile);
+    }
 }
 
 /// Version nette d'une pochette, réduite depuis la grande image.
@@ -23,6 +31,15 @@ fn load_tile(small: &str) -> Option<slint::Image> {
 impl Ctx {
     /// Pochette nette si elle est prête ; sinon la demande et l'appelant affiche la miniature.
     pub(super) fn tile_cover(&self, path: &Option<String>) -> Option<slint::Image> {
+        self.request_tile(path, false)
+    }
+
+    /// Même chose pour l'accueil, première page vue : ses vignettes passent devant, sans limite.
+    pub(super) fn home_tile_cover(&self, path: &Option<String>) -> Option<slint::Image> {
+        self.request_tile(path, true)
+    }
+
+    fn request_tile(&self, path: &Option<String>, first: bool) -> Option<slint::Image> {
         let path = path.as_ref()?;
         let ready = self.tile_covers.borrow();
         if let Some(img) = ready.get(path) {
@@ -30,10 +47,23 @@ impl Ctx {
             return (img.size().width > 0).then(|| img.clone());
         }
         let mut pending = self.tile_pending.borrow_mut();
-        if ready.len() + pending.len() < TILE_MAX && !pending.contains(path) {
+        if pending.contains(path) {
+            return None;
+        }
+        if first {
+            pending.push_front(path.clone());
+        } else if ready.len() + pending.len() < TILE_MAX {
             pending.push_back(path.clone());
         }
         None
+    }
+
+    /// Libère les pochettes nettes qui ne servent plus, et celles dont la grande version manquait :
+    /// « Reconstruire les pochettes » a pu la créer.
+    pub(super) fn prune_tile_covers(&self, tracks: &[Track]) {
+        let used: HashSet<&str> = tracks.iter().filter_map(|t| t.cover_path.as_deref()).collect();
+        self.tile_covers.borrow_mut().retain(|p, img| img.size().width > 0 && used.contains(p.as_str()));
+        self.tile_pending.borrow_mut().retain(|p| used.contains(p.as_str()));
     }
 
     /// Prépare une pochette nette par appel, une fois les miniatures affichées.
@@ -42,23 +72,17 @@ impl Ctx {
         let img = load_tile(&path);
         self.tile_covers.borrow_mut().insert(path.clone(), img.clone().unwrap_or_default());
         let Some(img) = img else { return };
-        let place = |model: &dyn Model<Data = Tile>, i: usize| {
-            if let Some(mut tile) = model.row_data(i) {
-                tile.cover = img.clone();
-                model.set_row_data(i, tile);
-            }
-        };
         {
             let (order, all) = (self.albums_order.borrow(), self.albums_all.borrow());
             for (i, &a) in order.iter().enumerate() {
                 if all.get(a).is_some_and(|a| a.cover_path.as_ref() == Some(&path)) {
-                    place(&*self.albums_page_model, i);
+                    set_tile_cover(&*self.albums_page_model, i, &img);
                 }
             }
         }
         for (i, a) in self.albums_view.borrow().iter().enumerate() {
             if a.cover_path.as_ref() == Some(&path) {
-                place(&*self.albums_model, i);
+                set_tile_cover(&*self.albums_model, i, &img);
             }
         }
         let Some(ui) = self.ui.upgrade() else { return };
@@ -67,7 +91,7 @@ impl Ctx {
         for (model, paths) in models.iter().zip(&self.home.borrow().covers) {
             for (i, p) in paths.iter().enumerate() {
                 if p.as_ref() == Some(&path) {
-                    place(model, i);
+                    set_tile_cover(model, i, &img);
                 }
             }
         }
@@ -99,18 +123,12 @@ impl Ctx {
         for (path, img) in loaded {
             if let Some(indices) = page_users.get(&path) {
                 for &i in indices {
-                    if let Some(mut tile) = self.albums_page_model.row_data(i) {
-                        tile.cover = img.clone();
-                        self.albums_page_model.set_row_data(i, tile);
-                    }
+                    set_tile_cover(&*self.albums_page_model, i, &img);
                 }
             }
             if let Some(indices) = album_users.get(&path) {
                 for &i in indices {
-                    if let Some(mut tile) = self.albums_model.row_data(i) {
-                        tile.cover = img.clone();
-                        self.albums_model.set_row_data(i, tile);
-                    }
+                    set_tile_cover(&*self.albums_model, i, &img);
                 }
             }
             if let Some(indices) = users.get(&path) {

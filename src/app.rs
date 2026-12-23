@@ -376,7 +376,7 @@ fn pick(list: &[String], index: i32) -> Option<String> {
 /// Titre et sous-titre d'une vignette d'album. Sans nom d'album, l'artiste passe devant : une
 /// grille de « Album inconnu » ne permettait pas de s'y retrouver.
 fn tile_texts<'a>(album: &'a str, artist: &'a str) -> (&'a str, &'a str) {
-    if album == "Album inconnu" {
+    if album == scanner::UNKNOWN_ALBUM {
         (artist, album)
     } else {
         (album, artist)
@@ -439,6 +439,7 @@ impl Ctx {
         match self.db.tracks() {
             Ok(mut t) => {
                 self.use_copies_where_needed(&mut t);
+                self.prune_tile_covers(&t);
                 self.state.borrow_mut().all = t;
             }
             Err(e) => ui.set_library_status(format!("Lecture de la bibliothèque impossible : {e}").into()),
@@ -557,9 +558,7 @@ impl Ctx {
             .iter()
             .enumerate()
             .map(|(i, a)| {
-                let sharp = self.tile_cover(&a.cover_path);
-                let cover = match &a.cover_path {
-                    Some(_) if sharp.is_some() => sharp.unwrap_or_default(),
+                let cover = self.tile_cover(&a.cover_path).unwrap_or_else(|| match &a.cover_path {
                     Some(p) => match covers.get(p) {
                         Some(img) => img.clone(),
                         None => {
@@ -568,7 +567,7 @@ impl Ctx {
                         }
                     },
                     None => slint::Image::default(),
-                };
+                });
                 let (title, subtitle) = tile_texts(&a.album, &a.artist);
                 Tile {
                     title: title.into(),
@@ -796,9 +795,7 @@ impl Ctx {
                 let cover = load_cover(&mut self.state.borrow_mut().covers, &t.cover_path);
                 let ambient = covers::ambient_of(&cover);
                 let theme = ui.global::<Theme>();
-                if let Some((r, g, b)) = ambient {
-                    theme.set_ambient_color(slint::Color::from_rgb_u8(r, g, b));
-                }
+                theme.set_ambient_color(ambient.unwrap_or_default());
                 theme.set_has_ambient(ambient.is_some());
                 ps.set_now_cover(cover);
                 ps.set_now_cover_large(load_cover_large(&t.cover_path));

@@ -271,7 +271,7 @@ impl Ctx {
             }
         };
         let artist = fallback(&es.get_artist(), "Artiste inconnu");
-        let album = fallback(&es.get_album(), "Album inconnu");
+        let album = fallback(&es.get_album(), scanner::UNKNOWN_ALBUM);
         // La page de l'album ouvert doit suivre son nouveau nom.
         let old = self.state.borrow().all.iter().find(|t| t.id == id).map(|t| (t.artist.clone(), t.album.clone()));
         let follow = old.is_some()

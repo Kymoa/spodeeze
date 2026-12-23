@@ -81,9 +81,10 @@ export component HomeView inherits Rectangle {
 
             // ---- Mise en avant ----
             Rectangle {
+                property <color> tint: HomeState.has-last-ambient ? HomeState.last-ambient : Theme.accent;
                 height: 192px;
                 border-radius: Theme.radius-card;
-                background: @linear-gradient(90deg, Theme.ambient.with-alpha(0.62) 0%, Theme.ambient.with-alpha(0.22) 100%);
+                background: @linear-gradient(90deg, self.tint.with-alpha(0.62) 0%, self.tint.with-alpha(0.22) 100%);
                 HorizontalLayout {
                     padding: 24px;
                     spacing: 26px;

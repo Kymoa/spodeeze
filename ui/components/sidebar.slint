@@ -1,6 +1,5 @@
 import { Theme } from "../theme.slint";
 import { SettingsState } from "../settings_state.slint";
-import { PlaylistState } from "../playlist_state.slint";
 
 export struct NavItem {
     label: string,
@@ -131,12 +130,15 @@ export component Sidebar inherits Rectangle {
 
         // Espace qui pousse le numéro de version en bas
         Rectangle { vertical-stretch: 1; }
-        Text {
-            text: "   Version " + SettingsState.version;
-            font-size: 11px;
-            color: Theme.text-faint;
-            height: 26px;
-            vertical-alignment: bottom;
+        HorizontalLayout {
+            padding-left: 12px;
+            Text {
+                text: "Version " + SettingsState.version;
+                font-size: 11px;
+                color: Theme.text-faint;
+                height: 26px;
+                vertical-alignment: bottom;
+            }
         }
     }
 

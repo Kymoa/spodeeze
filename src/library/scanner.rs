@@ -48,6 +48,9 @@ fn fnv1a(data: &[u8]) -> u64 {
     h
 }
 
+/// Nom donné aux morceaux sans album.
+pub const UNKNOWN_ALBUM: &str = "Album inconnu";
+
 /// Enregistre dans le cache deux versions de la pochette : une miniature 128 px (listes,
 /// grilles) et une grande image JPEG 640 px (lecteur plein écran, page d'un album).
 /// Renvoie le chemin de la miniature.
@@ -156,7 +159,7 @@ pub fn read_metadata(path: &Path, cover_dir: &Path) -> Result<ScannedTrack, Stri
                 artist_tag
                     .or_else(|| guessed.as_ref().map(|g| g.0.clone()))
                     .unwrap_or_else(|| "Artiste inconnu".into()),
-                non_empty(t.album()).unwrap_or_else(|| "Album inconnu".into()),
+                non_empty(t.album()).unwrap_or_else(|| UNKNOWN_ALBUM.into()),
                 non_empty(t.genre()).unwrap_or_default(),
                 // lofty >= 0.23 : `year()` remplacé par `date()` (Timestamp, année en u16).
                 t.date().map(|d| u32::from(d.year)),
@@ -169,7 +172,7 @@ pub fn read_metadata(path: &Path, cover_dir: &Path) -> Result<ScannedTrack, Stri
             (
                 guessed.as_ref().map(|g| g.1.clone()).unwrap_or(stem),
                 guessed.map(|g| g.0).unwrap_or_else(|| "Artiste inconnu".into()),
-                "Album inconnu".into(),
+                UNKNOWN_ALBUM.into(),
                 String::new(),
                 None,
                 None,

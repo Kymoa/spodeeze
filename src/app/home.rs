@@ -111,10 +111,13 @@ impl Ctx {
         let State { all, covers, .. } = &mut *st;
         hs.set_library_empty(all.is_empty());
 
+        let cover_of = |t: &Track, covers: &mut HashMap<String, slint::Image>| {
+            self.home_tile_cover(&t.cover_path).unwrap_or_else(|| load_cover(covers, &t.cover_path))
+        };
         let tile_of = |t: &Track, covers: &mut HashMap<String, slint::Image>| Tile {
             title: t.title.as_str().into(),
             subtitle: t.artist.as_str().into(),
-            cover: self.tile_cover(&t.cover_path).unwrap_or_else(|| load_cover(covers, &t.cover_path)),
+            cover: cover_of(t, covers),
             favorite: t.favorite,
         };
 
@@ -140,7 +143,7 @@ impl Ctx {
             recent_tiles.push(Tile {
                 title: title.into(),
                 subtitle: subtitle.into(),
-                cover: self.tile_cover(&t.cover_path).unwrap_or_else(|| load_cover(covers, &t.cover_path)),
+                cover: cover_of(t, covers),
                 favorite: false,
             });
         }
@@ -169,9 +172,13 @@ impl Ctx {
                 hs.set_last_title(t.title.as_str().into());
                 hs.set_last_artist(t.artist.as_str().into());
                 hs.set_last_cover(load_cover_large(&t.cover_path));
+                let ambient = covers::ambient_of(&load_cover(covers, &t.cover_path));
+                hs.set_last_ambient(ambient.unwrap_or_default());
+                hs.set_has_last_ambient(ambient.is_some());
             }
             None => {
                 hs.set_has_last(false);
+                hs.set_has_last_ambient(false);
                 data.last = None;
             }
         }
