@@ -7,13 +7,12 @@ import { Placeholder } from "../components/empty_state.slint";
 
 export component VisualizerView inherits Rectangle {
     VerticalLayout {
-        padding: 36px;
-        padding-top: 30px;
-        padding-bottom: 24px;
-        spacing: 16px;
+        padding: Theme.space-34;
+        padding-bottom: Theme.space-21;
+        spacing: Theme.space-21;
 
         HorizontalLayout {
-            spacing: 8px;
+            spacing: Theme.space-8;
             Text {
                 text: "Visualiseur";
                 font-size: 32px;
@@ -25,7 +24,7 @@ export component VisualizerView inherits Rectangle {
             VerticalLayout {
                 alignment: center;
                 HorizontalLayout {
-                    spacing: 8px;
+                    spacing: Theme.space-8;
                     IconButton { size: 42px; icon: Icons.bars; on: VizState.mode == 0; tip: "Barres"; clicked => { VizState.mode = 0; } }
                     IconButton { size: 42px; icon: Icons.area; on: VizState.mode == 1; tip: "Spectre"; clicked => { VizState.mode = 1; } }
                     IconButton { size: 42px; icon: Icons.wave; on: VizState.mode == 2; tip: "Onde"; clicked => { VizState.mode = 2; } }
@@ -43,8 +42,8 @@ export component VisualizerView inherits Rectangle {
             clip: true;
 
             if VizState.mode == 0 : HorizontalLayout {
-                padding: 28px;
-                spacing: 5px;
+                padding: Theme.space-21;
+                spacing: Theme.space-5;
                 for v in VizState.bars : Rectangle {
                     Rectangle {
                         width: parent.width;
@@ -57,10 +56,10 @@ export component VisualizerView inherits Rectangle {
             }
 
             if VizState.mode == 1 || VizState.mode == 2 : Path {
-                x: 28px;
-                y: 28px;
-                width: parent.width - 56px;
-                height: parent.height - 56px;
+                x: Theme.space-21;
+                y: Theme.space-21;
+                width: parent.width - 2 * Theme.space-21;
+                height: parent.height - 2 * Theme.space-21;
                 viewbox-width: 1000;
                 viewbox-height: 400;
                 commands: VizState.wide-path;
@@ -72,8 +71,8 @@ export component VisualizerView inherits Rectangle {
             if VizState.mode == 3 : Path {
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
-                width: Math.min(parent.width, parent.height) - 56px;
-                height: Math.min(parent.width, parent.height) - 56px;
+                width: Math.min(parent.width, parent.height) - 2 * Theme.space-21;
+                height: Math.min(parent.width, parent.height) - 2 * Theme.space-21;
                 viewbox-width: 400;
                 viewbox-height: 400;
                 commands: VizState.circle-path;

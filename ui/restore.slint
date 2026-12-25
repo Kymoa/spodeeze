@@ -17,8 +17,8 @@ export component RestoreWindow inherits Window {
     callback start-fresh();
 
     VerticalLayout {
-        padding: 28px;
-        spacing: 14px;
+        padding: Theme.space-21;
+        spacing: Theme.space-13;
         Text {
             text: "Une sauvegarde a été trouvée";
             font-size: 22px;
@@ -45,7 +45,7 @@ export component RestoreWindow inherits Window {
         }
         Rectangle { }
         HorizontalLayout {
-            spacing: 10px;
+            spacing: Theme.space-8;
             alignment: end;
             Button {
                 text: "Repartir de zéro";

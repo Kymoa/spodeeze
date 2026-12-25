@@ -75,15 +75,15 @@ export component NowPlayingView inherits Rectangle {
         }
 
         VerticalLayout {
-            padding-left: 44px;
-            padding-right: 44px;
-            padding-top: 28px;
-            padding-bottom: 28px;
-            spacing: 18px;
+            padding-left: Theme.space-55;
+            padding-right: Theme.space-55;
+            padding-top: Theme.space-21;
+            padding-bottom: Theme.space-21;
+            spacing: Theme.space-21;
 
             // ---- Barre du haut ----
             HorizontalLayout {
-                spacing: 14px;
+                spacing: Theme.space-13;
                 IconButton {
                     size: 42px;
                     icon: Icons.chevron-down;
@@ -152,16 +152,16 @@ export component NowPlayingView inherits Rectangle {
             // ---- Corps ----
             HorizontalLayout {
                 vertical-stretch: 1;
-                spacing: 56px;
+                spacing: Theme.space-55;
 
                 // Pochette + titre
                 VerticalLayout {
                     horizontal-stretch: 1;
-                    spacing: 20px;
+                    spacing: Theme.space-21;
                     Rectangle {
                         vertical-stretch: 1;
                         Cover {
-                            property <length> side: Math.max(120px, Math.min(parent.width, parent.height) - 20px);
+                            property <length> side: Math.max(120px, Math.min(parent.width, parent.height) - Theme.space-21);
                             width: self.side;
                             height: self.side;
                             x: (parent.width - self.width) / 2;
@@ -175,7 +175,7 @@ export component NowPlayingView inherits Rectangle {
                         }
                     }
                     VerticalLayout {
-                        spacing: 4px;
+                        spacing: Theme.space-3;
                         Text {
                             text: PlayerState.has-track ? PlayerState.now-title : "Aucun morceau en lecture";
                             font-size: SettingsState.minimal ? 40px : 30px;
@@ -197,9 +197,9 @@ export component NowPlayingView inherits Rectangle {
                 // Paroles / À suivre (peut être masqué dans les Paramètres)
                 if SettingsState.side-panel && !SettingsState.minimal : VerticalLayout {
                     horizontal-stretch: 1;
-                    spacing: 14px;
+                    spacing: Theme.space-13;
                     HorizontalLayout {
-                        spacing: 8px;
+                        spacing: Theme.space-8;
                         alignment: start;
                         IconButton { icon: Icons.lyrics; label: "Paroles"; on: root.tab == 0; size: 36px; clicked => { root.tab = 0; } }
                         IconButton { icon: Icons.queue; label: "À suivre"; on: root.tab == 1; size: 36px; clicked => { root.tab = 1; } }
@@ -219,9 +219,9 @@ export component NowPlayingView inherits Rectangle {
                             wrap: word-wrap;
                         }
                         if root.tab == 0 && LyricsState.lines.length > 0 : VerticalLayout {
-                            padding: 24px;
+                            padding: Theme.space-21;
                             alignment: center;
-                            spacing: 14px;
+                            spacing: Theme.space-13;
                             for line in LyricsState.lines : Text {
                                 text: line.text;
                                 wrap: word-wrap;
@@ -250,9 +250,9 @@ export component NowPlayingView inherits Rectangle {
                                     clicked => { PlayerState.play-upcoming(i); }
                                 }
                                 HorizontalLayout {
-                                    padding-left: 12px;
-                                    padding-right: 12px;
-                                    spacing: 12px;
+                                    padding-left: Theme.space-13;
+                                    padding-right: Theme.space-13;
+                                    spacing: Theme.space-13;
                                     VerticalLayout {
                                         alignment: center;
                                         Cover {
@@ -264,7 +264,7 @@ export component NowPlayingView inherits Rectangle {
                                     VerticalLayout {
                                         horizontal-stretch: 1;
                                         alignment: center;
-                                        spacing: 2px;
+                                        spacing: Theme.space-2;
                                         Text {
                                             text: row.title;
                                             font-size: 14px;
@@ -294,7 +294,7 @@ export component NowPlayingView inherits Rectangle {
 
             // ---- Progression ----
             HorizontalLayout {
-                spacing: 14px;
+                spacing: Theme.space-13;
                 Text {
                     width: 48px;
                     text: PlayerState.position-text;
@@ -349,14 +349,14 @@ export component NowPlayingView inherits Rectangle {
 
             // ---- Commandes ----
             HorizontalLayout {
-                spacing: 16px;
+                spacing: Theme.space-21;
                 if SettingsState.minimal : Rectangle { horizontal-stretch: 1; }
                 if !SettingsState.minimal : HorizontalLayout {
                     horizontal-stretch: 1;
                     // Même largeur minimale que le groupe de droite : sinon le centre se décale.
                     min-width: 280px;
                     alignment: start;
-                    spacing: 8px;
+                    spacing: Theme.space-8;
                     VerticalLayout {
                         alignment: center;
                         IconButton {
@@ -410,7 +410,7 @@ export component NowPlayingView inherits Rectangle {
                     }
                 }
                 HorizontalLayout {
-                    spacing: 20px;
+                    spacing: Theme.space-21;
                     VerticalLayout {
                         alignment: center;
                         IconButton {
@@ -445,7 +445,7 @@ export component NowPlayingView inherits Rectangle {
                     horizontal-stretch: 1;
                     min-width: 280px;
                     alignment: end;
-                    spacing: 8px;
+                    spacing: Theme.space-8;
                     VerticalLayout {
                         alignment: center;
                         IconButton {

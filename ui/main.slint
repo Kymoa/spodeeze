@@ -263,10 +263,10 @@ export component MainWindow inherits Window {
 
     // Notification flottante
     Rectangle {
-        width: Math.min(520px, root.width - 80px);
+        width: Math.min(520px, root.width - 2 * Theme.space-34);
         height: 48px;
         x: (root.width - self.width) / 2;
-        y: root.height - 96px - 70px;
+        y: root.height - 96px - self.height - Theme.space-21;
         border-radius: 24px;
         background: Theme.surface-2;
         border-width: 1px;
@@ -277,8 +277,8 @@ export component MainWindow inherits Window {
         drop-shadow-color: #00000090;
         drop-shadow-offset-y: 6px;
         Text {
-            width: parent.width - 40px;
-            x: 20px;
+            width: parent.width - 2 * Theme.space-21;
+            x: Theme.space-21;
             text: root.toast;
             font-size: 13px;
             font-weight: 600;
@@ -320,10 +320,10 @@ export component MainWindow inherits Window {
     // Info-bulle globale : dessinée en dernier, donc toujours au-dessus du reste
     Rectangle {
         visible: Hint.visible && Hint.text != "";
-        width: tip-label.preferred-width + 28px;
+        width: tip-label.preferred-width + 2 * Theme.space-13;
         height: 30px;
-        x: Math.max(8px, Math.min(root.width - self.width - 8px, Hint.anchor-x - self.width / 2));
-        y: Hint.above ? Hint.anchor-top - self.height - 8px : Hint.anchor-top + Hint.anchor-height + 8px;
+        x: Math.max(Theme.space-8, Math.min(root.width - self.width - Theme.space-8, Hint.anchor-x - self.width / 2));
+        y: Hint.above ? Hint.anchor-top - self.height - Theme.space-8 : Hint.anchor-top + Hint.anchor-height + Theme.space-8;
         border-radius: 10px;
         background: Theme.surface-2;
         border-width: 1px;
@@ -331,7 +331,7 @@ export component MainWindow inherits Window {
         drop-shadow-blur: 16px;
         drop-shadow-color: #000000b0;
         tip-label := Text {
-            x: 14px;
+            x: Theme.space-13;
             y: (parent.height - self.height) / 2;
             text: Hint.text;
             font-size: 12px;

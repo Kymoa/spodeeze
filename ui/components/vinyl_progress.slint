@@ -31,8 +31,8 @@ export component VinylProgress inherits Rectangle {
     border-color: Theme.border;
 
     HorizontalLayout {
-        padding: 22px;
-        spacing: 28px;
+        padding: Theme.space-21;
+        spacing: Theme.space-21;
 
         Rectangle {
             width: 132px;
@@ -130,7 +130,7 @@ export component VinylProgress inherits Rectangle {
         VerticalLayout {
             horizontal-stretch: 1;
             alignment: center;
-            spacing: 4px;
+            spacing: Theme.space-3;
             Text {
                 text: root.title;
                 font-size: 12px;

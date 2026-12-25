@@ -9,7 +9,7 @@ import { ScrollView } from "std-widgets.slint";
 // Libellé + champ de texte.
 component FieldBlock inherits VerticalLayout {
     in property <ModPageField> field;
-    spacing: 8px;
+    spacing: Theme.space-8;
     Text {
         text: root.field.label;
         font-size: 12px;
@@ -25,7 +25,7 @@ component FieldBlock inherits VerticalLayout {
 // Jaquette : aperçu carré + boutons pour choisir ou retirer l'image.
 component CoverBlock inherits VerticalLayout {
     in property <ModPageField> field;
-    spacing: 10px;
+    spacing: Theme.space-8;
     alignment: start;
     width: 200px;
     Text {
@@ -50,7 +50,7 @@ component CoverBlock inherits VerticalLayout {
         }
         if !root.field.has-preview : VerticalLayout {
             alignment: center;
-            spacing: 10px;
+            spacing: Theme.space-8;
             HorizontalLayout {
                 alignment: center;
                 Path {
@@ -98,9 +98,9 @@ component FolderRow inherits Rectangle {
     animate background { duration: 150ms; }
 
     HorizontalLayout {
-        padding-left: 16px;
-        padding-right: 16px;
-        spacing: 12px;
+        padding-left: Theme.space-21;
+        padding-right: Theme.space-21;
+        spacing: Theme.space-13;
         VerticalLayout {
             alignment: center;
             Rectangle {
@@ -141,19 +141,18 @@ export component ModPageView inherits Rectangle {
         ScrollView {
             vertical-stretch: 1;
             HorizontalLayout {
-                padding: 36px;
-                padding-top: 30px;
-                padding-bottom: 24px;
+                padding: Theme.space-34;
+                padding-bottom: Theme.space-21;
                 alignment: start;
                 VerticalLayout {
                     horizontal-stretch: 1;
                     max-width: 940px;
-                    spacing: 18px;
+                    spacing: Theme.space-21;
                     alignment: start;
 
                     // En-tête : pastille d'icône + titre + explication
                     HorizontalLayout {
-                        spacing: 18px;
+                        spacing: Theme.space-21;
                         VerticalLayout {
                             alignment: start;
                             Rectangle {
@@ -182,7 +181,7 @@ export component ModPageView inherits Rectangle {
                         }
                         VerticalLayout {
                             horizontal-stretch: 1;
-                            spacing: 6px;
+                            spacing: Theme.space-5;
                             alignment: center;
                             Text {
                                 text: ModPageState.title;
@@ -205,7 +204,7 @@ export component ModPageView inherits Rectangle {
                             field: ModPageState.main;
                         }
                         if ModPageState.secondary.length > 0 : HorizontalLayout {
-                            spacing: 10px;
+                            spacing: Theme.space-8;
                             alignment: start;
                             for b in ModPageState.secondary : GhostButton {
                                 text: b.label;
@@ -217,10 +216,10 @@ export component ModPageView inherits Rectangle {
                     // 2. Informations (texte à gauche) et jaquette (à droite).
                     if ModPageState.texts.length > 0 || ModPageState.images.length > 0 : Card {
                         HorizontalLayout {
-                            spacing: 28px;
+                            spacing: Theme.space-34;
                             VerticalLayout {
                                 horizontal-stretch: 1;
-                                spacing: 16px;
+                                spacing: Theme.space-21;
                                 alignment: start;
                                 for f in ModPageState.texts : FieldBlock {
                                     field: f;
@@ -228,7 +227,7 @@ export component ModPageView inherits Rectangle {
                             }
                             VerticalLayout {
                                 alignment: start;
-                                spacing: 16px;
+                                spacing: Theme.space-21;
                                 for f in ModPageState.images : CoverBlock {
                                     field: f;
                                 }
@@ -276,11 +275,11 @@ export component ModPageView inherits Rectangle {
                 background: Theme.border;
             }
             HorizontalLayout {
-                padding-left: 32px;
-                padding-right: 32px;
-                padding-top: 14px;
-                padding-bottom: 14px;
-                spacing: 18px;
+                padding-left: Theme.space-34;
+                padding-right: Theme.space-34;
+                padding-top: Theme.space-13;
+                padding-bottom: Theme.space-13;
+                spacing: Theme.space-21;
                 if ModPageState.status != "" : Rectangle {
                     horizontal-stretch: 1;
                     min-height: 46px;
@@ -289,9 +288,9 @@ export component ModPageView inherits Rectangle {
                     border-width: 1px;
                     border-color: Theme.accent-glow;
                     HorizontalLayout {
-                        padding: 10px;
-                        padding-left: 14px;
-                        spacing: 12px;
+                        padding: Theme.space-13;
+                        padding-left: Theme.space-13;
+                        spacing: Theme.space-13;
                         Rectangle {
                             width: 4px;
                             border-radius: 2px;

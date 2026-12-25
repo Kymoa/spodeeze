@@ -12,7 +12,7 @@ component EqSlider inherits Rectangle {
     callback changed(float);
 
     VerticalLayout {
-        spacing: 10px;
+        spacing: Theme.space-8;
         Text {
             text: (root.gain > 0 ? "+" : "") + "\{root.gain}";
             font-size: 11px;
@@ -88,16 +88,15 @@ component EqSlider inherits Rectangle {
 
 export component EqualizerView inherits Rectangle {
     VerticalLayout {
-        padding: 36px;
-        padding-top: 30px;
-        padding-bottom: 24px;
-        spacing: 16px;
+        padding: Theme.space-34;
+        padding-bottom: Theme.space-21;
+        spacing: Theme.space-21;
 
         HorizontalLayout {
-            spacing: 14px;
+            spacing: Theme.space-13;
             VerticalLayout {
                 alignment: center;
-                spacing: 4px;
+                spacing: Theme.space-3;
                 Text {
                     text: "Égaliseur";
                     font-size: 32px;
@@ -153,8 +152,8 @@ export component EqualizerView inherits Rectangle {
             opacity: EqState.enabled ? 1.0 : 0.6;
             animate opacity { duration: 200ms; }
             HorizontalLayout {
-                padding: 28px;
-                spacing: 8px;
+                padding: Theme.space-21;
+                spacing: Theme.space-8;
                 for band[i] in EqState.bands : EqSlider {
                     label: band.label;
                     gain: band.gain;

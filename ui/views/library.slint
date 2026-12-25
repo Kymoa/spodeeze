@@ -41,19 +41,19 @@ export component LibraryView inherits Rectangle {
     property <bool> any-filter: root.artist-index > 0 || root.album-index > 0 || root.genre-index > 0 || root.favorites-only || root.smart-index > 0;
 
     VerticalLayout {
-        padding-left: 36px;
-        padding-right: 36px;
-        padding-top: 30px;
-        padding-bottom: 12px;
-        spacing: 18px;
+        padding-left: Theme.space-34;
+        padding-right: Theme.space-34;
+        padding-top: Theme.space-34;
+        padding-bottom: Theme.space-13;
+        spacing: Theme.space-21;
 
         // ---- En-tête ----
         HorizontalLayout {
-            spacing: 12px;
+            spacing: Theme.space-13;
             VerticalLayout {
                 horizontal-stretch: 1;
                 alignment: center;
-                spacing: 3px;
+                spacing: Theme.space-3;
                 Text {
                     text: "Bibliothèque";
                     font-size: 32px;
@@ -71,7 +71,7 @@ export component LibraryView inherits Rectangle {
             VerticalLayout {
                 alignment: center;
                 HorizontalLayout {
-                    spacing: 10px;
+                    spacing: Theme.space-8;
                     if root.rows.length > 0 : AddMenu {
                         width: 40px;
                         height: 40px;
@@ -115,7 +115,7 @@ export component LibraryView inherits Rectangle {
 
         // ---- Recherche, tri, mode d'affichage ----
         HorizontalLayout {
-            spacing: 12px;
+            spacing: Theme.space-13;
             SearchField {
                 horizontal-stretch: 1;
                 text <=> LibraryState.query;
@@ -141,8 +141,8 @@ export component LibraryView inherits Rectangle {
                 border-width: 1px;
                 border-color: Theme.border;
                 HorizontalLayout {
-                    padding: 5px;
-                    spacing: 4px;
+                    padding: Theme.space-5;
+                    spacing: Theme.space-5;
                     IconButton {
                         size: 32px;
                         icon: Icons.rows;
@@ -163,7 +163,7 @@ export component LibraryView inherits Rectangle {
 
         // ---- Filtres ----
         HorizontalLayout {
-            spacing: 8px;
+            spacing: Theme.space-8;
             Dropdown {
                 label: "Artiste";
                 icon: Icons.user;
@@ -226,7 +226,7 @@ export component LibraryView inherits Rectangle {
         if root.rows.length == 0 : VerticalLayout {
             vertical-stretch: 1;
             alignment: center;
-            spacing: 14px;
+            spacing: Theme.space-13;
             Path {
                 width: 64px;
                 height: 64px;
@@ -262,11 +262,11 @@ export component LibraryView inherits Rectangle {
         // ---- Liste de morceaux ----
         if root.rows.length > 0 && LibraryState.view-mode == 0 : VerticalLayout {
             vertical-stretch: 1;
-            spacing: 6px;
+            spacing: Theme.space-8;
             HorizontalLayout {
-                padding-left: 70px;
-                padding-right: 96px;
-                spacing: 14px;
+                padding-left: 46px + 2 * Theme.space-13;
+                padding-right: 2 * 28px + 3 * Theme.space-13;
+                spacing: Theme.space-13;
                 Text {
                     horizontal-stretch: 3;
                     preferred-width: 0px;
@@ -319,9 +319,9 @@ export component LibraryView inherits Rectangle {
                         favorite: row.favorite;
                     }
                     HorizontalLayout {
-                        padding-left: 10px;
-                        padding-right: 12px;
-                        spacing: 14px;
+                        padding-left: Theme.space-13;
+                        padding-right: Theme.space-13;
+                        spacing: Theme.space-13;
                         VerticalLayout {
                             alignment: center;
                             Cover {
@@ -359,7 +359,7 @@ export component LibraryView inherits Rectangle {
                             horizontal-stretch: 3;
                             preferred-width: 0px;
                             alignment: center;
-                            spacing: 2px;
+                            spacing: Theme.space-2;
                             Text {
                                 text: row.title;
                                 font-size: 14px;
@@ -450,19 +450,19 @@ export component LibraryView inherits Rectangle {
         // ---- Grille d'albums ----
         if root.rows.length > 0 && LibraryState.view-mode == 1 : grid := ScrollView {
             vertical-stretch: 1;
-            property <int> cols: Math.max(1, Math.floor((self.visible-width + 6px) / 196px));
-            property <length> cell-w: (self.visible-width + 6px) / self.cols;
-            property <length> cell-h: self.cell-w + 54px;
+            property <int> cols: Math.max(1, Math.floor((self.visible-width - Theme.space-13 + Theme.space-21) / (176px + Theme.space-21)));
+            property <length> cell-w: (self.visible-width - Theme.space-13 + Theme.space-21) / self.cols;
+            property <length> cell-h: self.cell-w + 48px;
             content-width: self.visible-width;
-            content-height: Math.ceil(LibraryState.albums.length / self.cols) * self.cell-h + 16px;
+            content-height: Math.ceil(LibraryState.albums.length / self.cols) * self.cell-h + Theme.space-13;
             for album[i] in LibraryState.albums : AlbumTile {
                 menu-kind: 2;
                 context: 7;
                 index: i;
                 x: Math.mod(i, grid.cols) * grid.cell-w;
                 y: Math.floor(i / grid.cols) * grid.cell-h;
-                width: grid.cell-w - 20px;
-                height: grid.cell-h - 24px;
+                width: grid.cell-w - Theme.space-21;
+                height: grid.cell-h - Theme.space-21;
                 cover: album.cover;
                 title: album.title;
                 subtitle: album.subtitle;
@@ -474,10 +474,10 @@ export component LibraryView inherits Rectangle {
 
     // ---- Fenêtre « Fichiers illisibles » ----
     errors-popup := PopupWindow {
-        x: root.width - 36px - 560px;
-        y: 96px;
+        x: root.width - Theme.space-34 - 560px;
+        y: Theme.space-89;
         width: 560px;
-        height: Math.min(root.errors.length * 52 * 1px + 96px, 440px);
+        height: Math.min(root.errors.length * 52 * 1px + 20px + 2 * Theme.space-21 + Theme.space-13, 440px);
         Rectangle {
             background: Theme.surface-2;
             border-radius: 18px;
@@ -486,8 +486,8 @@ export component LibraryView inherits Rectangle {
             drop-shadow-blur: 30px;
             drop-shadow-color: #000000c0;
             VerticalLayout {
-                padding: 18px;
-                spacing: 10px;
+                padding: Theme.space-21;
+                spacing: Theme.space-13;
                 Text {
                     text: "Fichiers qui n'ont pas pu être lus";
                     font-size: 12px;
@@ -498,7 +498,7 @@ export component LibraryView inherits Rectangle {
                     for e in root.errors : Rectangle {
                         height: 52px;
                         Text {
-                            width: parent.width - 8px;
+                            width: parent.width - Theme.space-8;
                             text: e;
                             font-size: 12px;
                             color: Theme.text-muted;
@@ -513,10 +513,10 @@ export component LibraryView inherits Rectangle {
 
     // ---- Fenêtre « Dossiers » ----
     folders-popup := PopupWindow {
-        x: root.width - 36px - 400px;
-        y: 96px;
+        x: root.width - Theme.space-34 - 400px;
+        y: Theme.space-89;
         width: 400px;
-        height: Math.min(root.folders.length * 46px + 168px, 420px);
+        height: Math.min(root.folders.length * 46px + 108px + 2 * Theme.space-21 + 2 * Theme.space-13, 420px);
         Rectangle {
             background: Theme.surface-2;
             border-radius: 18px;
@@ -525,8 +525,8 @@ export component LibraryView inherits Rectangle {
             drop-shadow-blur: 30px;
             drop-shadow-color: #000000c0;
             VerticalLayout {
-                padding: 18px;
-                spacing: 12px;
+                padding: Theme.space-21;
+                spacing: Theme.space-13;
                 Text {
                     text: "Dossiers surveillés";
                     font-size: 12px;
@@ -546,9 +546,9 @@ export component LibraryView inherits Rectangle {
                         border-radius: 10px;
                         background: Theme.surface-hover;
                         HorizontalLayout {
-                            padding-left: 12px;
-                            padding-right: 6px;
-                            spacing: 6px;
+                            padding-left: Theme.space-13;
+                            padding-right: Theme.space-5;
+                            spacing: Theme.space-8;
                             Text {
                                 horizontal-stretch: 1;
                                 text: f;
@@ -581,7 +581,7 @@ export component LibraryView inherits Rectangle {
                     }
                 }
                 HorizontalLayout {
-                    spacing: 10px;
+                    spacing: Theme.space-8;
                     IconButton {
                         primary: true;
                         icon: Icons.folder-plus;

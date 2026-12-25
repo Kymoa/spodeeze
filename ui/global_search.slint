@@ -46,10 +46,10 @@ export component GlobalSearch inherits Rectangle {
         }
 
         Rectangle {
-            width: Math.min(620px, root.width - 80px);
-            height: Math.min(root.height - 120px, 90px + Math.min(SearchState.hits.length, 9) * 56px + (SearchState.hits.length == 0 ? 40px : 0px));
+            width: Math.min(620px, root.width - 2 * Theme.space-34);
+            height: Math.min(root.height - 2 * Theme.space-55, 42px + 2 * Theme.space-21 + Theme.space-13 + Math.min(SearchState.hits.length, 9) * 56px + (SearchState.hits.length == 0 ? 40px : 0px));
             x: (root.width - self.width) / 2;
-            y: 70px;
+            y: Theme.space-55;
             border-radius: 22px;
             background: Theme.surface-2;
             border-width: 1px;
@@ -59,8 +59,8 @@ export component GlobalSearch inherits Rectangle {
             // Les clics dans la carte ne ferment pas la recherche
             TouchArea { }
             VerticalLayout {
-                padding: 16px;
-                spacing: 10px;
+                padding: Theme.space-21;
+                spacing: Theme.space-13;
                 field := SearchField {
                     placeholder: "Rechercher un morceau, un album, une playlist…";
                     text <=> SearchState.query;
@@ -91,9 +91,9 @@ export component GlobalSearch inherits Rectangle {
                             clicked => { SearchState.activate(i); }
                         }
                         HorizontalLayout {
-                            padding-left: 12px;
-                            padding-right: 12px;
-                            spacing: 12px;
+                            padding-left: Theme.space-13;
+                            padding-right: Theme.space-13;
+                            spacing: Theme.space-13;
                             VerticalLayout {
                                 alignment: center;
                                 Path {
@@ -112,7 +112,7 @@ export component GlobalSearch inherits Rectangle {
                             VerticalLayout {
                                 horizontal-stretch: 1;
                                 alignment: center;
-                                spacing: 2px;
+                                spacing: Theme.space-2;
                                 Text {
                                     text: hit.label;
                                     font-size: 14px;

@@ -7,16 +7,15 @@ import { Placeholder } from "../components/empty_state.slint";
 
 export component LyricsView inherits Rectangle {
     VerticalLayout {
-        padding: 36px;
-        padding-top: 30px;
-        padding-bottom: 24px;
-        spacing: 12px;
+        padding: Theme.space-34;
+        padding-bottom: Theme.space-21;
+        spacing: Theme.space-13;
 
         HorizontalLayout {
-            spacing: 12px;
+            spacing: Theme.space-13;
             VerticalLayout {
                 alignment: center;
-                spacing: 4px;
+                spacing: Theme.space-3;
                 Text {
                     text: "Paroles";
                     font-size: 32px;
@@ -62,9 +61,9 @@ export component LyricsView inherits Rectangle {
                 description: PlayerState.has-track ? "Ajoutez un fichier .lrc avec le bouton en haut à droite, ou placez-le à côté du morceau avec le même nom." : "Lancez un morceau : si un fichier .lrc existe, les paroles défilent en rythme.";
             }
             VerticalLayout {
-                padding: 24px;
+                padding: Theme.space-21;
                 alignment: center;
-                spacing: 14px;
+                spacing: Theme.space-13;
                 for line in LyricsState.lines : Text {
                     text: line.text;
                     wrap: word-wrap;

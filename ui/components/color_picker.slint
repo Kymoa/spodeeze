@@ -10,7 +10,7 @@ export component ColorPicker inherits VerticalLayout {
     property <string> hex: Theme.accent-hex;
     property <bool> invalid: false;
 
-    spacing: 12px;
+    spacing: Theme.space-13;
     alignment: start;
 
     function preview() { Theme.preview-custom(hsv(root.hue, root.sat, root.val)); }
@@ -101,7 +101,7 @@ export component ColorPicker inherits VerticalLayout {
     }
 
     HorizontalLayout {
-        spacing: 12px;
+        spacing: Theme.space-13;
         alignment: start;
         VerticalLayout {
             alignment: center;

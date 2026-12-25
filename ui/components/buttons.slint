@@ -22,8 +22,8 @@ export component PrimaryButton inherits Rectangle {
         animate background { duration: 150ms; }
     }
     HorizontalLayout {
-        padding-left: 20px;
-        padding-right: 20px;
+        padding-left: Theme.space-13;
+        padding-right: Theme.space-13;
         Text {
             text: root.text;
             font-size: 13px;
@@ -55,8 +55,8 @@ export component GhostButton inherits Rectangle {
     animate background { duration: 150ms; }
 
     HorizontalLayout {
-        padding-left: 18px;
-        padding-right: 18px;
+        padding-left: Theme.space-13;
+        padding-right: Theme.space-13;
         Text {
             text: root.text;
             font-size: 13px;
@@ -87,8 +87,8 @@ export component Chip inherits Rectangle {
     animate background { duration: 150ms; }
 
     HorizontalLayout {
-        padding-left: 14px;
-        padding-right: 14px;
+        padding-left: Theme.space-13;
+        padding-right: Theme.space-13;
         Text {
             text: root.label;
             font-size: 12px;
@@ -122,9 +122,9 @@ export component SearchField inherits Rectangle {
     changed text => { root.edited(root.text); }
 
     HorizontalLayout {
-        padding-left: 18px;
-        padding-right: 14px;
-        spacing: 8px;
+        padding-left: Theme.space-13;
+        padding-right: Theme.space-13;
+        spacing: Theme.space-8;
         Rectangle {
             horizontal-stretch: 1;
             input := TextInput {
@@ -178,8 +178,8 @@ export component Card inherits Rectangle {
     border-width: 1px;
     border-color: Theme.border;
     VerticalLayout {
-        padding: 22px;
-        spacing: 12px;
+        padding: Theme.space-21;
+        spacing: Theme.space-13;
         @children
     }
 }
@@ -224,9 +224,9 @@ export component IconButton inherits Rectangle {
     }
 
     lay := HorizontalLayout {
-        padding-left: root.label == "" ? (root.size - root.icon-size) / 2 : 14px;
-        padding-right: root.label == "" ? (root.size - root.icon-size) / 2 : 18px;
-        spacing: 9px;
+        padding-left: root.label == "" ? (root.size - root.icon-size) / 2 : Theme.space-13;
+        padding-right: root.label == "" ? (root.size - root.icon-size) / 2 : Theme.space-13;
+        spacing: Theme.space-8;
         VerticalLayout {
             alignment: center;
             Path {
@@ -253,8 +253,8 @@ export component IconButton inherits Rectangle {
 
     // Petite pastille de texte (ex. « 1 » du mode répétition d'un morceau)
     if root.badge != "" : Rectangle {
-        x: root.size - 17px;
-        y: root.size - 18px;
+        x: root.size - self.width - Theme.space-1;
+        y: root.size - self.height - Theme.space-2;
         width: 16px;
         height: 16px;
         border-radius: 8px;

@@ -20,7 +20,7 @@ component NavButton inherits Rectangle {
     animate background { duration: 150ms; }
 
     Path {
-        x: 12px;
+        x: Theme.space-13;
         y: (parent.height - self.height) / 2;
         width: 18px;
         height: 18px;
@@ -34,7 +34,7 @@ component NavButton inherits Rectangle {
         fill: transparent;
     }
     Text {
-        x: 42px;
+        x: 18px + 2 * Theme.space-13;
         y: (parent.height - self.height) / 2;
         text: root.label;
         font-size: 14px;
@@ -61,16 +61,16 @@ export component Sidebar inherits Rectangle {
         x: 0px;
         width: root.width;
         height: root.height;
-        padding: 14px;
-        padding-top: root.compact ? 14px : 20px;
-        padding-bottom: root.compact ? 8px : 16px;
-        spacing: root.compact ? 0px : 2px;
+        padding: Theme.space-13;
+        padding-top: root.compact ? Theme.space-13 : Theme.space-21;
+        padding-bottom: root.compact ? Theme.space-8 : Theme.space-13;
+        spacing: root.compact ? Theme.space-0 : Theme.space-2;
 
         // Logo
         HorizontalLayout {
-            spacing: 12px;
-            padding-left: 8px;
-            padding-bottom: root.compact ? 4px : 12px;
+            spacing: Theme.space-13;
+            padding-left: Theme.space-8;
+            padding-bottom: root.compact ? Theme.space-5 : Theme.space-13;
             Rectangle {
                 width: 34px;
                 height: 34px;
@@ -99,9 +99,9 @@ export component Sidebar inherits Rectangle {
         }
 
         for item[i] in root.items : VerticalLayout {
-            spacing: root.compact ? 0px : 2px;
+            spacing: root.compact ? Theme.space-0 : Theme.space-2;
             if i == 0 || i == 4 || i == 7 : HorizontalLayout {
-                padding-left: 12px;
+                padding-left: Theme.space-13;
                 Text {
                     text: i == 0 ? "Ma musique" : (i == 4 ? "Écoute" : "Vous");
                     font-size: 12px;
@@ -131,7 +131,7 @@ export component Sidebar inherits Rectangle {
         // Espace qui pousse le numéro de version en bas
         Rectangle { vertical-stretch: 1; }
         HorizontalLayout {
-            padding-left: 12px;
+            padding-left: Theme.space-13;
             Text {
                 text: "Version " + SettingsState.version;
                 font-size: 11px;

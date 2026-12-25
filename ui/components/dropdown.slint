@@ -24,9 +24,9 @@ export component Dropdown inherits Rectangle {
     animate background { duration: 150ms; }
 
     HorizontalLayout {
-        padding-left: 14px;
-        padding-right: 12px;
-        spacing: 8px;
+        padding-left: Theme.space-13;
+        padding-right: Theme.space-13;
+        spacing: Theme.space-8;
         if root.icon != "" : VerticalLayout {
             alignment: center;
             Path {
@@ -84,9 +84,9 @@ export component Dropdown inherits Rectangle {
 
     popup := PopupWindow {
         x: 0px;
-        y: root.height + 6px;
+        y: root.height + Theme.space-5;
         width: Math.max(root.width, 250px);
-        height: Math.min(root.options.length * 38px + 16px, 340px);
+        height: Math.min(root.options.length * 38px + 2 * Theme.space-8, 340px);
         Rectangle {
             background: Theme.surface-2;
             border-radius: 14px;
@@ -100,8 +100,8 @@ export component Dropdown inherits Rectangle {
                     border-radius: 9px;
                     background: ota.has-hover ? Theme.surface-hover : transparent;
                     Text {
-                        x: 16px;
-                        width: parent.width - 32px;
+                        x: Theme.space-13;
+                        width: parent.width - 2 * Theme.space-13;
                         text: opt;
                         font-size: 13px;
                         font-weight: i == root.selected-index ? 700 : 400;
@@ -152,9 +152,9 @@ export component AddMenu inherits Rectangle {
 
     popup := PopupWindow {
         x: root.align-right ? root.width - 250px : 0px;
-        y: root.height + 6px;
+        y: root.height + Theme.space-5;
         width: 250px;
-        height: root.names.length == 0 ? 110px : Math.min(root.names.length * 38px + 56px, 340px);
+        height: root.names.length == 0 ? 110px : Math.min(root.names.length * 38px + 28px + 2 * Theme.space-8 + Theme.space-5, 340px);
         Rectangle {
             background: Theme.surface-2;
             border-radius: 14px;
@@ -163,8 +163,8 @@ export component AddMenu inherits Rectangle {
             drop-shadow-blur: 26px;
             drop-shadow-color: #000000b8;
             VerticalLayout {
-                padding: 8px;
-                spacing: 4px;
+                padding: Theme.space-8;
+                spacing: Theme.space-5;
                 Text {
                     text: root.title;
                     font-size: 10px;
@@ -187,8 +187,8 @@ export component AddMenu inherits Rectangle {
                         border-radius: 9px;
                         background: oa.has-hover ? Theme.surface-hover : transparent;
                         Text {
-                            x: 12px;
-                            width: parent.width - 24px;
+                            x: Theme.space-13;
+                            width: parent.width - 2 * Theme.space-13;
                             text: n;
                             font-size: 13px;
                             color: Theme.text;
@@ -228,9 +228,9 @@ export component ChipMenu inherits Rectangle {
     animate background, border-color { duration: 150ms; }
 
     pill := HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
-        spacing: 7px;
+        padding-left: Theme.space-13;
+        padding-right: Theme.space-13;
+        spacing: Theme.space-8;
         VerticalLayout {
             alignment: center;
             Path {
@@ -255,7 +255,7 @@ export component ChipMenu inherits Rectangle {
         VerticalLayout {
             alignment: center;
             Rectangle {
-                width: val.preferred-width + 14px;
+                width: val.preferred-width + 2 * Theme.space-8;
                 height: 20px;
                 border-radius: 10px;
                 background: root.boosted ? Theme.accent : #ffffff1a;
@@ -287,8 +287,8 @@ export component ChipMenu inherits Rectangle {
 
     popup := PopupWindow {
         x: (root.width - self.width) / 2;
-        y: -self.height - 8px;
-        width: root.options.length * 52px + 20px;
+        y: -self.height - Theme.space-8;
+        width: root.options.length * 52px + 2 * Theme.space-8 + Theme.space-5;
         height: 56px;
         Rectangle {
             background: Theme.surface-2;
@@ -298,8 +298,8 @@ export component ChipMenu inherits Rectangle {
             drop-shadow-blur: 26px;
             drop-shadow-color: #000000b8;
             HorizontalLayout {
-                padding: 8px;
-                spacing: 4px;
+                padding: Theme.space-8;
+                spacing: Theme.space-5;
                 for opt[i] in root.options : Rectangle {
                     border-radius: 14px;
                     background: i == root.selected-index ? Theme.accent-gradient : (ota.has-hover ? Theme.surface-hover : transparent);

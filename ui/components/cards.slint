@@ -47,7 +47,7 @@ export component AlbumTile inherits Rectangle {
 
     VerticalLayout {
         alignment: start;
-        spacing: 10px;
+        spacing: Theme.space-8;
         Cover {
             height: root.width;
             radius: Theme.radius-cover;
@@ -57,8 +57,8 @@ export component AlbumTile inherits Rectangle {
                 animate background { duration: 140ms; }
             }
             Rectangle {
-                x: parent.width - self.width - 10px;
-                y: parent.height - self.height - 10px;
+                x: parent.width - self.width - Theme.space-8;
+                y: parent.height - self.height - Theme.space-8;
                 width: 44px;
                 height: 44px;
                 border-radius: 22px;
@@ -66,7 +66,7 @@ export component AlbumTile inherits Rectangle {
                 opacity: root.hovered ? 1.0 : 0.0;
                 animate opacity { duration: 160ms; }
                 Path {
-                    x: (parent.width - self.width) / 2 + 2px;
+                    x: (parent.width - self.width) / 2 + Theme.space-2;
                     y: (parent.height - self.height) / 2;
                     width: 16px;
                     height: 16px;
@@ -87,7 +87,7 @@ export component AlbumTile inherits Rectangle {
             }
         }
         VerticalLayout {
-            spacing: 2px;
+            spacing: Theme.space-2;
             Text {
                 text: root.title;
                 font-size: 14px;

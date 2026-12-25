@@ -12,10 +12,9 @@ export component SettingsView inherits Rectangle {
 
     ScrollView {
         VerticalLayout {
-            padding: 36px;
-            padding-top: 30px;
-            padding-bottom: 24px;
-            spacing: 18px;
+            padding: Theme.space-34;
+            padding-bottom: Theme.space-21;
+            spacing: Theme.space-21;
             alignment: start;
 
             Text {
@@ -31,7 +30,7 @@ export component SettingsView inherits Rectangle {
             }
 
             HorizontalLayout {
-                spacing: 8px;
+                spacing: Theme.space-8;
                 alignment: start;
                 IconButton {
                     icon: Icons.eye;
@@ -66,11 +65,11 @@ export component SettingsView inherits Rectangle {
             }
 
             if root.tab == 0 : VerticalLayout {
-                spacing: 18px;
+                spacing: Theme.space-21;
     // ---- Apparence ----
                 Card {
                     HorizontalLayout {
-                        spacing: 10px;
+                        spacing: Theme.space-8;
                         VerticalLayout {
                             alignment: center;
                             Path {
@@ -100,10 +99,10 @@ export component SettingsView inherits Rectangle {
                         color: Theme.text-muted;
                     }
                     HorizontalLayout {
-                        spacing: 18px;
+                        spacing: Theme.space-13;
                         alignment: start;
                         for palette[i] in Theme.palettes : VerticalLayout {
-                            spacing: 6px;
+                            spacing: Theme.space-5;
                             Rectangle {
                                 width: 56px;
                                 height: 56px;
@@ -133,7 +132,7 @@ export component SettingsView inherits Rectangle {
                             }
                         }
                         VerticalLayout {
-                            spacing: 6px;
+                            spacing: Theme.space-5;
                             Rectangle {
                                 width: 56px;
                                 height: 56px;
@@ -174,7 +173,7 @@ export component SettingsView inherits Rectangle {
                         color: Theme.text-muted;
                     }
                     HorizontalLayout {
-                        spacing: 8px;
+                        spacing: Theme.space-8;
                         alignment: start;
                         IconButton {
                             icon: Icons.circle;
@@ -202,11 +201,11 @@ export component SettingsView inherits Rectangle {
             }
 
             if root.tab == 1 : VerticalLayout {
-                spacing: 18px;
+                spacing: Theme.space-21;
     // ---- Lecture ----
                 Card {
                     HorizontalLayout {
-                        spacing: 10px;
+                        spacing: Theme.space-8;
                         VerticalLayout {
                             alignment: center;
                             Path {
@@ -235,7 +234,7 @@ export component SettingsView inherits Rectangle {
                         color: Theme.text-muted;
                     }
                     HorizontalLayout {
-                        spacing: 8px;
+                        spacing: Theme.space-8;
                         alignment: start;
                         for label[i] in ["Non", "2 s", "4 s", "6 s"] : Rectangle {
                             width: 64px;
@@ -271,7 +270,7 @@ export component SettingsView inherits Rectangle {
     // ---- Raccourcis ----
                 Card {
                     HorizontalLayout {
-                        spacing: 10px;
+                        spacing: Theme.space-8;
                         VerticalLayout {
                             alignment: center;
                             Path {
@@ -348,11 +347,11 @@ export component SettingsView inherits Rectangle {
             }
 
             if root.tab == 2 : VerticalLayout {
-                spacing: 18px;
+                spacing: Theme.space-21;
     // ---- Mods ----
                 Card {
                     HorizontalLayout {
-                        spacing: 10px;
+                        spacing: Theme.space-8;
                         VerticalLayout {
                             alignment: center;
                             Path {
@@ -382,7 +381,7 @@ export component SettingsView inherits Rectangle {
                         wrap: word-wrap;
                     }
                     HorizontalLayout {
-                        spacing: 10px;
+                        spacing: Theme.space-8;
                         alignment: start;
                         IconButton {
                             icon: Icons.folder;
@@ -413,17 +412,17 @@ export component SettingsView inherits Rectangle {
                         border-color: m.enabled ? Theme.accent-glow : Theme.border;
                         animate background, border-color { duration: 150ms; }
                         HorizontalLayout {
-                            padding-left: 16px;
-                            padding-right: 16px;
-                            padding-top: 10px;
-                            padding-bottom: 10px;
-                            spacing: 14px;
+                            padding-left: Theme.space-13;
+                            padding-right: Theme.space-13;
+                            padding-top: Theme.space-8;
+                            padding-bottom: Theme.space-8;
+                            spacing: Theme.space-13;
                             VerticalLayout {
                                 horizontal-stretch: 1;
                                 alignment: center;
-                                spacing: 3px;
+                                spacing: Theme.space-3;
                                 HorizontalLayout {
-                                    spacing: 8px;
+                                    spacing: Theme.space-8;
                                     Text {
                                         text: m.name;
                                         horizontal-stretch: 0;
@@ -510,7 +509,7 @@ export component SettingsView inherits Rectangle {
                         color: Theme.text-faint;
                     }
                     for inp[i] in SettingsState.mod-inputs : HorizontalLayout {
-                        spacing: 8px;
+                        spacing: Theme.space-8;
                         field := SearchField {
                             horizontal-stretch: 1;
                             placeholder: inp.mod-name + " : " + inp.label;
@@ -528,7 +527,7 @@ export component SettingsView inherits Rectangle {
                 // ---- Mode développeur ----
                 Card {
                     HorizontalLayout {
-                        spacing: 10px;
+                        spacing: Theme.space-8;
                         VerticalLayout {
                             alignment: center;
                             Path {
@@ -586,7 +585,7 @@ export component SettingsView inherits Rectangle {
                         wrap: word-wrap;
                     }
                     if SettingsState.dev-mode : HorizontalLayout {
-                        spacing: 10px;
+                        spacing: Theme.space-8;
                         alignment: start;
                         IconButton {
                             icon: Icons.plus;
@@ -615,11 +614,11 @@ export component SettingsView inherits Rectangle {
             }
 
             if root.tab == 3 : VerticalLayout {
-                spacing: 18px;
+                spacing: Theme.space-21;
     // ---- Données ----
                 Card {
                     HorizontalLayout {
-                        spacing: 10px;
+                        spacing: Theme.space-8;
                         VerticalLayout {
                             alignment: center;
                             Path {
@@ -668,7 +667,7 @@ export component SettingsView inherits Rectangle {
                     }
                     HorizontalLayout {
                         alignment: start;
-                        spacing: 10px;
+                        spacing: Theme.space-8;
                         IconButton {
                             icon: Icons.folder;
                             label: "Ouvrir le dossier";
@@ -693,7 +692,7 @@ export component SettingsView inherits Rectangle {
     // ---- Pochettes ----
                 Card {
                     HorizontalLayout {
-                        spacing: 10px;
+                        spacing: Theme.space-8;
                         VerticalLayout {
                             alignment: center;
                             Path {
@@ -736,7 +735,7 @@ export component SettingsView inherits Rectangle {
     // ---- Historique ----
                 Card {
                     HorizontalLayout {
-                        spacing: 10px;
+                        spacing: Theme.space-8;
                         VerticalLayout {
                             alignment: center;
                             Path {
@@ -787,11 +786,11 @@ export component SettingsView inherits Rectangle {
             }
 
             if root.tab == 4 : VerticalLayout {
-                spacing: 18px;
+                spacing: Theme.space-21;
     // ---- À propos ----
                 Card {
                     HorizontalLayout {
-                        spacing: 10px;
+                        spacing: Theme.space-8;
                         VerticalLayout {
                             alignment: center;
                             Path {

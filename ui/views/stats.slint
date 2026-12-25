@@ -14,9 +14,11 @@ component Tile inherits Rectangle {
     border-color: Theme.border;
     background: Theme.surface;
     VerticalLayout {
-        padding: 18px;
+        padding: Theme.space-13;
+        padding-left: Theme.space-21;
+        padding-right: Theme.space-21;
         alignment: center;
-        spacing: 4px;
+        spacing: Theme.space-3;
         Text {
             text: root.label;
             font-size: 12px;
@@ -44,19 +46,19 @@ component StatList inherits Rectangle {
         wrap: word-wrap;
     }
     if root.rows.length > 0 : ListView {
-        x: 8px;
-        y: 8px;
-        width: parent.width - 16px;
-        height: parent.height - 16px;
+        x: Theme.space-8;
+        y: Theme.space-8;
+        width: parent.width - 2 * Theme.space-8;
+        height: parent.height - 2 * Theme.space-8;
         for r[i] in root.rows : Rectangle {
             height: 56px;
             border-radius: 12px;
             background: sta.has-hover ? Theme.surface-hover : transparent;
             sta := TouchArea { }
             HorizontalLayout {
-                padding-left: 14px;
-                padding-right: 14px;
-                spacing: 14px;
+                padding-left: Theme.space-13;
+                padding-right: Theme.space-13;
+                spacing: Theme.space-13;
                 if root.ranked : Text {
                     width: 30px;
                     text: "\{i + 1}";
@@ -69,7 +71,7 @@ component StatList inherits Rectangle {
                 VerticalLayout {
                     horizontal-stretch: 1;
                     alignment: center;
-                    spacing: 2px;
+                    spacing: Theme.space-2;
                     Text {
                         text: r.label;
                         font-size: 14px;
@@ -96,11 +98,12 @@ component StatList inherits Rectangle {
 }
 
 export component StatsView inherits Rectangle {
+    // Écart entre les blocs : resserré en fenêtre basse, pour garder de la place à la liste.
+    property <length> gap: root.height < 620px ? Theme.space-13 : Theme.space-21;
     VerticalLayout {
-        padding: 36px;
-        padding-top: 30px;
-        padding-bottom: 24px;
-        spacing: 16px;
+        padding: Theme.space-34;
+        padding-bottom: Theme.space-21;
+        spacing: root.gap;
         Text {
             text: "Statistiques";
             font-size: 32px;
@@ -108,7 +111,7 @@ export component StatsView inherits Rectangle {
             color: Theme.text;
         }
         HorizontalLayout {
-            spacing: 8px;
+            spacing: Theme.space-8;
             alignment: start;
             for label[i] in ["7 jours", "30 jours", "Tout"] : Rectangle {
                 width: 92px;
@@ -122,7 +125,7 @@ export component StatsView inherits Rectangle {
             }
         }
         HorizontalLayout {
-            spacing: 16px;
+            spacing: root.gap;
             Tile { horizontal-stretch: 1; label: "Écoutes"; value: StatsState.listens; }
             Tile { horizontal-stretch: 1; label: "Temps d'écoute"; value: StatsState.time; }
         }
@@ -134,18 +137,19 @@ export component StatsView inherits Rectangle {
             border-color: Theme.border;
             background: Theme.surface;
             VerticalLayout {
-                padding: 16px;
-                padding-bottom: 12px;
-                spacing: 8px;
+                padding: Theme.space-13;
+                padding-left: Theme.space-21;
+                padding-right: Theme.space-21;
+                spacing: Theme.space-8;
                 Text {
                     text: StatsState.chart-title;
                     font-size: 12px;
                     color: Theme.text-muted;
                 }
                 HorizontalLayout {
-                    spacing: 14px;
+                    spacing: Theme.space-13;
                     for d in StatsState.week : VerticalLayout {
-                        spacing: 4px;
+                        spacing: Theme.space-5;
                         Rectangle {
                             vertical-stretch: 1;
                             property <bool> grown: false;
@@ -181,7 +185,7 @@ export component StatsView inherits Rectangle {
             }
         }
         HorizontalLayout {
-            spacing: 8px;
+            spacing: Theme.space-8;
             alignment: start;
             IconButton { size: 38px; icon: Icons.note; on: StatsState.tab == 0; label: "Morceaux"; clicked => { StatsState.tab = 0; } }
             IconButton { size: 38px; icon: Icons.user; on: StatsState.tab == 1; label: "Artistes"; clicked => { StatsState.tab = 1; } }

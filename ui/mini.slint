@@ -38,9 +38,9 @@ export component MiniWindow inherits Window {
     // Info-bulle, dessinée au-dessus du reste (z) en haut de la petite fenêtre.
     if Hint.visible && Hint.text != "" : Rectangle {
         z: 10;
-        x: root.width - self.width - 8px;
-        y: 6px;
-        width: tip.preferred-width + 16px;
+        x: root.width - self.width - Theme.space-8;
+        y: Theme.space-5;
+        width: tip.preferred-width + 2 * Theme.space-8;
         height: 22px;
         border-radius: 6px;
         background: Theme.surface;
@@ -54,8 +54,8 @@ export component MiniWindow inherits Window {
     }
 
     HorizontalLayout {
-        padding: 14px;
-        spacing: 14px;
+        padding: Theme.space-13;
+        spacing: Theme.space-13;
 
         VerticalLayout {
             alignment: center;
@@ -70,7 +70,7 @@ export component MiniWindow inherits Window {
         VerticalLayout {
             horizontal-stretch: 1;
             alignment: center;
-            spacing: 6px;
+            spacing: Theme.space-5;
 
             Text {
                 text: root.has-track ? root.track-title : "Aucun morceau en lecture";
@@ -87,7 +87,7 @@ export component MiniWindow inherits Window {
             }
 
             HorizontalLayout {
-                spacing: 8px;
+                spacing: Theme.space-8;
                 alignment: start;
                 IconButton {
                     size: 34px;
@@ -118,7 +118,7 @@ export component MiniWindow inherits Window {
             }
 
             HorizontalLayout {
-                spacing: 8px;
+                spacing: Theme.space-8;
                 Text {
                     width: 36px;
                     text: root.position-text;

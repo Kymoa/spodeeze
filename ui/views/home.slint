@@ -19,7 +19,7 @@ component TileRow inherits Rectangle {
 
     height: 278px;
     VerticalLayout {
-        spacing: 8px;
+        spacing: Theme.space-8;
         Text {
             text: root.title;
             font-size: 19px;
@@ -29,10 +29,10 @@ component TileRow inherits Rectangle {
         }
         ScrollView {
             height: 240px;
-            content-width: root.tiles.length * 188px;
+            content-width: root.tiles.length * (168px + Theme.space-21);
             content-height: 222px;
             for t[i] in root.tiles : AlbumTile {
-                x: i * 188px;
+                x: i * (168px + Theme.space-21);
                 y: 0px;
                 width: 168px;
                 height: 222px;
@@ -56,15 +56,15 @@ export component HomeView inherits Rectangle {
 
     ScrollView {
         VerticalLayout {
-            padding-left: 36px;
-            padding-right: 36px;
-            padding-top: 32px;
-            padding-bottom: 24px;
-            spacing: 26px;
+            padding-left: Theme.space-34;
+            padding-right: Theme.space-34;
+            padding-top: Theme.space-34;
+            padding-bottom: Theme.space-21;
+            spacing: Theme.space-34;
             alignment: start;
 
             VerticalLayout {
-                spacing: 4px;
+                spacing: Theme.space-3;
                 Text {
                     text: HomeState.greeting;
                     font-size: 32px;
@@ -82,12 +82,12 @@ export component HomeView inherits Rectangle {
             // ---- Mise en avant ----
             Rectangle {
                 property <color> tint: HomeState.has-last-ambient ? HomeState.last-ambient : Theme.accent;
-                height: 192px;
+                height: 144px + 2 * Theme.space-21;
                 border-radius: Theme.radius-card;
                 background: @linear-gradient(90deg, self.tint.with-alpha(0.62) 0%, self.tint.with-alpha(0.22) 100%);
                 HorizontalLayout {
-                    padding: 24px;
-                    spacing: 26px;
+                    padding: Theme.space-21;
+                    spacing: Theme.space-21;
                     Cover {
                         width: 144px;
                         height: 144px;
@@ -100,7 +100,7 @@ export component HomeView inherits Rectangle {
                     VerticalLayout {
                         horizontal-stretch: 1;
                         alignment: center;
-                        spacing: 6px;
+                        spacing: Theme.space-5;
                         Text {
                             text: HomeState.has-last ? "Reprendre l'écoute" : (HomeState.library-empty ? "Premiers pas" : "À vous de jouer");
                             font-size: 13px;
@@ -121,8 +121,8 @@ export component HomeView inherits Rectangle {
                         }
                         HorizontalLayout {
                             alignment: start;
-                            spacing: 10px;
-                            padding-top: 8px;
+                            spacing: Theme.space-8;
+                            padding-top: Theme.space-8;
                             if HomeState.has-last : IconButton {
                                 size: 42px;
                                 primary: true;

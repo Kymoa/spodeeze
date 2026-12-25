@@ -45,6 +45,21 @@ export global Theme {
     out property <length> radius-cover: 10px;
     out property <length> radius-thumb: 6px;
 
+    // Espacements : suite de Fibonacci. Toute marge ou écart de l'interface vient d'ici.
+    // 1 à 3 : retouches ; 5 et 8 : intérieur des petits éléments ; 13 : boutons, champs, listes ;
+    // 21 : cartes, panneaux, fenêtres ; 34 : entre les blocs, bord des pages ; 55 et 89 : grandes marges.
+    out property <length> space-0: 0px;
+    out property <length> space-1: 1px;
+    out property <length> space-2: 2px;
+    out property <length> space-3: 3px;
+    out property <length> space-5: 5px;
+    out property <length> space-8: 8px;
+    out property <length> space-13: 13px;
+    out property <length> space-21: 21px;
+    out property <length> space-34: 34px;
+    out property <length> space-55: 55px;
+    out property <length> space-89: 89px;
+
     // Surfaces
     out property <color> bg: bg-mode == 1 ? #040407 : #0b0b11;
     out property <color> surface: bg-mode == 1 ? #0d0d13 : #14141c;
